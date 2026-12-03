@@ -40,11 +40,16 @@ In the [latest release notes](https://github.com/lfdevs/anland-termux/releases/l
 
 The Android Display App and Termux Daemon are required. Choose the display APK according to the table above, then choose the XWayland, KWin, Weston, and Mutter versions that match your runtime environment.
 
+<details>
+<summary>Examples</summary>
+
 For example, to run Anland: Termux with KDE Plasma in a Debian 13 PRoot container using F-Droid Termux, download these four files: `AnlandTermux-5.13.3-compatible.apk`, `anland_5.13.3_aarch64.deb`, `xwayland_24.1.6-91_arm64.deb`, and `kwin_anland-5.13-debian-4_6.3.6-95.zip`.
 
 Or, to run Anland: Termux with Weston in an Ubuntu 26.04 Chroot container using the GitHub Termux release, download these four files: `AnlandTermux-5.13.3.apk`, `anland_5.13.3_aarch64.deb`, `xwayland_24.1.10-91_arm64.deb`, and `weston_anland-5.13-ubuntu-14.0.2-92.zip`.
 
 Or, to run Anland: Termux with GNOME in Termux Native using the GitHub Termux release, download `AnlandTermux-5.13.3.apk`, `anland_5.13.3_aarch64.deb`, `xwayland_24.1.12-2_aarch64.deb`, and `mutter_gnome_49.3_aarch64.zip`.
+
+</details>
 
 ## Installation
 
@@ -57,10 +62,15 @@ Or, to run Anland: Termux with GNOME in Termux Native using the GitHub Termux re
    ```
 
 > [!TIP]
-> If you plan to use Anland in a [PRoot-Distro](https://github.com/termux/proot-distro) container, you can use the system images built by this project directly. Install one as follows:
+> If you plan to use Anland in a [PRoot-Distro](https://github.com/termux/proot-distro) container, you can use the system images built by this project directly.
+> <details>
+> <summary>Install and use a prebuilt image</summary>
+>
+> To install one, run the following commands:
 >
 > ```sh
 > pkg install proot-distro
+> proot-distro clear-cache # Clear the cache to ensure the latest image is downloaded
 > # Debian 13 with KDE Plasma:
 > proot-distro install ghcr.io/lfdevs/debian:trixie-anland-plasma --name debian-anland
 > # Ubuntu 26.04 with KDE Plasma:
@@ -95,8 +105,13 @@ Or, to run Anland: Termux with GNOME in Termux Native using the GitHub Termux re
 > # Ubuntu 26.04 with GNOME:
 > proot-distro login ubuntu-anland-gnome --shared-tmp -- bash -c "startgnome-anland"
 > ```
+>
+> </details>
 
 3. After installing KDE Plasma, Weston, or GNOME in your runtime environment, install this project’s XWayland through its package manager, then install this project’s KWin, Weston, or Mutter as needed. **If a file is a `.zip` archive, extract it first to obtain the actual installation packages.**
+
+   <details>
+   <summary>Examples</summary>
 
    For example, to install XWayland and KWin in Termux Native:
 
@@ -140,6 +155,8 @@ Or, to run Anland: Termux with GNOME in Termux Native using the GitHub Termux re
    rm -rf mutter-debs-install/
    ```
 
+   </details>
+
 > [!NOTE]
 >
 > * Installing [Termux:API](https://github.com/termux/termux-api) is recommended; it improves desktop stability in Termux Native and PRoot containers.
@@ -147,7 +164,7 @@ Or, to run Anland: Termux with GNOME in Termux Native using the GitHub Termux re
 
 4. Install the Freedreno (KGSL) driver in your runtime environment.
 
-   For Termux Native, follow the instructions on this page: <https://github.com/lfdevs/termux-packages/releases/latest>.
+   For Termux Native, follow the instructions on this page: <https://github.com/lfdevs/termux-packages/releases/latest>
 
    For Linux containers, follow the instructions on this page: <https://github.com/lfdevs/mesa-for-android-container/releases/latest>
 
@@ -168,7 +185,10 @@ Or, to run Anland: Termux with GNOME in Termux Native using the GitHub Termux re
 > [!TIP]
 > The method above automatically removes the version lock whenever you manually install or update a related package. To make it permanent, add a package-manager configuration file.
 >
-> For example, in Termux Native, create `$PREFIX/etc/apt/preferences.d/hold-anland-package`:
+> <details>
+> <summary>For Termux Native</summary>
+>
+> Create `$PREFIX/etc/apt/preferences.d/hold-anland-package`:
 >
 > ```text
 > Package: xwayland mesa mesa-vulkan-icd-freedreno weston layer-shell-qt mutter libical spidermonkey
@@ -176,13 +196,19 @@ Or, to run Anland: Termux with GNOME in Termux Native using the GitHub Termux re
 > Pin-Priority: -1
 > ```
 >
-> Or, in a Debian 13 or Ubuntu 26.04 container, create `/etc/apt/preferences.d/hold-anland-package`:
+> </details>
+> <details>
+> <summary>For Debian 13 or Ubuntu 26.04</summary>
+>
+> Create `/etc/apt/preferences.d/hold-anland-package`:
 >
 > ```text
 > Package: xwayland libegl-mesa0 libgbm1 libgl1-mesa-dri libglx-mesa0 mesa-libgallium mesa-vulkan-drivers weston libweston-* kwin-common kwin-data kwin-wayland libkwin6 gir1.2-mutter-* libmutter-* mutter mutter-common mutter-common-bin
 > Pin: release *
 > Pin-Priority: -1
 > ```
+>
+> </details>
 >
 > If installing or updating another package fails later, run `apt-mark unhold <package-name>` and remove the `hold-anland-package` configuration file to remove the version lock.
 
@@ -196,9 +222,7 @@ Or, to run Anland: Termux with GNOME in Termux Native using the GitHub Termux re
    pkill -f anland-compatible; anland-compatible < /dev/null &
    ```
 
-   For the compatible APK, keep `anland-compatible` running in Termux while the display app and daemon are in use.
-
-2. If your runtime environment is a Linux container, bind-mount Termux’s `$TMPDIR` to `/tmp` inside the container.
+2. If your runtime environment is a Linux container, bind-mount Termux’s `$TMPDIR/anland` directory to `/tmp/anland` inside the container.
 
    For example, add the `--shared-tmp` option when logging into a PRoot-Distro container:
 
@@ -238,9 +262,12 @@ Or, to run Anland: Termux with GNOME in Termux Native using the GitHub Termux re
 4. Switch to the “Anland Termux” app on Android and enjoy your Wayland desktop.
 
 > [!TIP]
-> If the helper script cannot enter the KDE Plasma desktop or the desktop session is unstable, you can manually start the desktop session with the following commands for your runtime environment. **Pay close attention to the comments in the commands and choose the appropriate options.** These commands currently cannot start the PipeWire audio service; you must also **disable microphone and camera forwarding** in the “Anland Termux” app’s settings.
 >
-> * In a PRoot / Chroot / LXC container:
+> * If the desktop shows a black screen, try opening the “Anland Termux” app and leaving it in the background before running the helper script.
+> * If the helper script cannot enter the KDE Plasma desktop or the desktop session is unstable, you can manually start the desktop session with the following commands for your runtime environment. **Pay close attention to the comments in the commands and choose the appropriate options.** These commands currently cannot start the PipeWire audio service; you must also **disable microphone and camera forwarding** in the “Anland Termux” app’s settings.
+>
+>   <details>
+>   <summary>Linux containers</summary>
 >
 >   ```sh
 >   #!/bin/bash
@@ -280,7 +307,10 @@ Or, to run Anland: Termux with GNOME in Termux Native using the GitHub Termux re
 >   '
 >   ```
 >
-> * In the Termux native environment:
+>   </details>
+>
+>   <details>
+>   <summary>Termux Native</summary>
 >
 >   ```sh
 >   #!/data/data/com.termux/files/usr/bin/bash
@@ -307,3 +337,6 @@ Or, to run Anland: Termux with GNOME in Termux Native using the GitHub Termux re
 >   rm -f $XDG_RUNTIME_DIR/wayland-* > /dev/null 2>&1
 >   dbus-run-session startplasma-wayland > /dev/null 2>&1
 >   ```
+>
+>   </details>
+>

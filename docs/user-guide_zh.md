@@ -40,11 +40,16 @@ echo $TERMUX_APP__APK_RELEASE
 
 “Android Display App”和“Termux Daemon”是必需的。请先按上表选择显示 APK，再根据实际运行环境选择“XWayland”、“KWin”、“Weston”和“Mutter”的版本。
 
+<details>
+<summary>示例</summary>
+
 例如，在 Debian 13 的 PRoot 容器中使用 F-Droid Termux 运行 Anland: Termux 和 KDE Plasma，需要下载 `AnlandTermux-5.13.3-compatible.apk`、`anland_5.13.3_aarch64.deb`、`xwayland_24.1.6-91_arm64.deb` 和 `kwin_anland-5.13-debian-4_6.3.6-95.zip` 四个文件。
 
 又如，在 Ubuntu 26.04 的 Chroot 容器中使用 GitHub Termux 运行 Anland: Termux 和 Weston，需要下载 `AnlandTermux-5.13.3.apk`、`anland_5.13.3_aarch64.deb`、`xwayland_24.1.10-91_arm64.deb` 和 `weston_anland-5.13-ubuntu-14.0.2-92.zip` 四个文件。
 
 再如，在 Termux 原生环境使用 GitHub Termux 运行 Anland: Termux 和 GNOME，需要下载 `AnlandTermux-5.13.3.apk`、`anland_5.13.3_aarch64.deb`、`xwayland_24.1.12-2_aarch64.deb` 和 `mutter_gnome_49.3_aarch64.zip` 四个文件。
+
+</details>
 
 ## 安装
 
@@ -57,10 +62,15 @@ echo $TERMUX_APP__APK_RELEASE
    ```
 
 > [!TIP]
-> 如果你接下来打算在 [PRoot-Distro](https://github.com/termux/proot-distro) 容器中使用 Anland，则可以直接使用本项目构建的系统镜像。安装方法如下：
+> 如果你接下来打算在 [PRoot-Distro](https://github.com/termux/proot-distro) 容器中使用 Anland，则可以直接使用本项目构建的系统镜像。
+> <details>
+> <summary>预构建镜像的安装和使用方法</summary>
+>
+> 安装方法如下：
 >
 > ```sh
 > pkg install proot-distro
+> proot-distro clear-cache # 清除缓存以保证拉取最新镜像
 > # 使用 Debian 13 的 KDE Plasma：
 > proot-distro install ghcr.io/lfdevs/debian:trixie-anland-plasma --name debian-anland
 > # 使用 Ubuntu 26.04 的 KDE Plasma：
@@ -95,8 +105,13 @@ echo $TERMUX_APP__APK_RELEASE
 > # 使用 Ubuntu 26.04 的 GNOME：
 > proot-distro login ubuntu-anland-gnome --shared-tmp -- bash -c "startgnome-anland"
 > ```
+>
+> </details>
 
 3. 在实际运行环境中完成 KDE Plasma、Weston 或 GNOME 的安装后，使用软件包管理器安装本项目的 XWayland，然后根据你的需要安装本项目的 KWin、Weston 或 Mutter。**如果是 `.zip` 格式的压缩包，则需要先解压才能得到实际的安装包。**
+
+   <details>
+   <summary>示例</summary>
 
    比如，在 Termux Native 中安装 XWayland 和 KWin：
 
@@ -131,6 +146,8 @@ echo $TERMUX_APP__APK_RELEASE
    rm -rf weston-debs-install/
    ```
 
+   </details>
+
 > [!NOTE]
 >
 > * 建议额外安装 [Termux API](https://github.com/termux/termux-api)，它将提高在 Termux Native 和 PRoot 容器中运行桌面的稳定性。
@@ -138,7 +155,7 @@ echo $TERMUX_APP__APK_RELEASE
 
 4. 在实际运行环境中安装 Freedreno (KGSL) 驱动。
 
-   对于 Termux Native，请按照该页面的说明进行安装：<https://github.com/lfdevs/termux-packages/releases/latest>。
+   对于 Termux Native，请按照该页面的说明进行安装：<https://github.com/lfdevs/termux-packages/releases/latest>
 
    对于 Linux 容器，请按照该页面的说明进行安装：<https://github.com/lfdevs/mesa-for-android-container/releases/latest>
   
@@ -159,7 +176,10 @@ echo $TERMUX_APP__APK_RELEASE
 > [!TIP]
 > 上述方法会在每次手动安装/更新相关的软件包时自动解除版本锁定。如需“一劳永逸”，可以添加软件包管理器的配置文件。
 >
-> 比如在 Termux Native 中，添加文件 `$PREFIX/etc/apt/preferences.d/hold-anland-package`：
+> <details>
+> <summary>对于 Termux Native</summary>
+>
+> 添加文件 `$PREFIX/etc/apt/preferences.d/hold-anland-package`：
 >
 > ```text
 > Package: xwayland mesa mesa-vulkan-icd-freedreno weston layer-shell-qt mutter libical spidermonkey
@@ -167,13 +187,19 @@ echo $TERMUX_APP__APK_RELEASE
 > Pin-Priority: -1
 > ```
 >
-> 又如在 Debian 13 或 Ubuntu 26.04 容器中，添加文件 `/etc/apt/preferences.d/hold-anland-package`：
+> </details>
+> <details>
+> <summary>对于 Debian 13 或 Ubuntu 26.04</summary>
+>
+> 添加文件 `/etc/apt/preferences.d/hold-anland-package`：
 >
 > ```text
 > Package: xwayland libegl-mesa0 libgbm1 libgl1-mesa-dri libglx-mesa0 mesa-libgallium mesa-vulkan-drivers weston libweston-* kwin-common kwin-data kwin-wayland libkwin6 gir1.2-mutter-* libmutter-* mutter mutter-common mutter-common-bin
 > Pin: release *
 > Pin-Priority: -1
 > ```
+>
+> </details>
 >
 > 如果后续遇到安装或更新其他软件包失败的问题，可以执行 `apt-mark unhold <包名>` 命令并删除 `hold-anland-package` 配置文件以解除版本锁定。
 
@@ -187,9 +213,7 @@ echo $TERMUX_APP__APK_RELEASE
    pkill -f anland-compatible; anland-compatible < /dev/null &
    ```
 
-   使用 compatible APK 时，请在显示应用和守护程序运行期间保持 Termux 中的 `anland-compatible` 进程运行。
-
-2. 如果实际运行环境是 Linux 容器的话，需要将 Termux 的 `$TMPDIR` 绑定挂载到容器内部的 `/tmp`。
+2. 如果实际运行环境是 Linux 容器的话，需要将 Termux 的 `$TMPDIR/anland` 目录绑定挂载到容器内部的 `/tmp/anland`。
 
    比如 PRoot-Distro 容器在登录时需添加 `--shared-tmp` 选项：
 
@@ -229,9 +253,12 @@ echo $TERMUX_APP__APK_RELEASE
 4. 切换到 Android 的“Anland Termux”应用，开始享受 Wayland 桌面。
 
 > [!TIP]
-> 如果使用一键脚本无法进入 KDE Plasma 桌面或者桌面会话容易崩溃的话，则可以根据实际运行环境使用以下的命令手动启动桌面会话。**请留意命令中的注释，根据实际情况进行选择。** 目前以下命令的限制是无法启动 PipeWire 音频服务，还需要在“Anland Termux”应用的设置里**关闭麦克风和摄像头的转发** 。
 >
-> * 在 PRoot / Chroot / LXC 容器内：
+> * 如果桌面黑屏的话，可以尝试先打开“Anland Termux”应用并将其放在后台，然后再运行一键脚本。
+> * 如果使用一键脚本无法进入 KDE Plasma 桌面或者桌面会话容易崩溃的话，则可以根据实际运行环境使用以下的命令手动启动桌面会话。**请留意命令中的注释，根据实际情况进行选择。** 目前以下命令的限制是无法启动 PipeWire 音频服务，还需要在“Anland Termux”应用的设置里**关闭麦克风和摄像头的转发** 。
+>
+>   <details>
+>   <summary>Linux 容器</summary>
 >
 >   ```sh
 >   #!/bin/bash
@@ -271,7 +298,10 @@ echo $TERMUX_APP__APK_RELEASE
 >   '
 >   ```
 >
-> * 在 Termux 原生环境：
+>   </details>
+>
+>   <details>
+>   <summary>Termux 原生环境</summary>
 >
 >   ```sh
 >   #!/data/data/com.termux/files/usr/bin/bash
@@ -298,3 +328,6 @@ echo $TERMUX_APP__APK_RELEASE
 >   rm -f $XDG_RUNTIME_DIR/wayland-* > /dev/null 2>&1
 >   dbus-run-session startplasma-wayland > /dev/null 2>&1
 >   ```
+>
+>   </details>
+>
