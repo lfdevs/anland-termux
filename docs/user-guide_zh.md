@@ -155,7 +155,7 @@ echo $TERMUX_APP__APK_RELEASE
 
 4. 在实际运行环境中安装 Freedreno (KGSL) 驱动。
 
-   对于 Termux Native，请按照该页面的说明进行安装：<https://github.com/lfdevs/termux-packages/releases/latest>
+   对于 Termux Native：`pkg install tur-repo && pkg install mfac-mesa mfac-mesa-global`
 
    对于 Linux 容器，请按照该页面的说明进行安装：<https://github.com/lfdevs/mesa-for-android-container/releases/latest>
   
@@ -164,7 +164,7 @@ echo $TERMUX_APP__APK_RELEASE
    比如在 Termux Native 中：
 
    ```sh
-   apt-mark hold xwayland mesa mesa-vulkan-icd-freedreno weston layer-shell-qt mutter libical spidermonkey
+   apt-mark hold xwayland weston layer-shell-qt mutter libical spidermonkey
    ```
 
    又如在 Debian 13 或 Ubuntu 26.04 容器中：
@@ -182,7 +182,7 @@ echo $TERMUX_APP__APK_RELEASE
 > 添加文件 `$PREFIX/etc/apt/preferences.d/hold-anland-package`：
 >
 > ```text
-> Package: xwayland mesa mesa-vulkan-icd-freedreno weston layer-shell-qt mutter libical spidermonkey
+> Package: xwayland weston layer-shell-qt mutter libical spidermonkey
 > Pin: release *
 > Pin-Priority: -1
 > ```

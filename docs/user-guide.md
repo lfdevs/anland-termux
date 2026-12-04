@@ -164,7 +164,7 @@ Or, to run Anland: Termux with GNOME in Termux Native using the GitHub Termux re
 
 4. Install the Freedreno (KGSL) driver in your runtime environment.
 
-   For Termux Native, follow the instructions on this page: <https://github.com/lfdevs/termux-packages/releases/latest>
+   For Termux Native: `pkg install tur-repo && pkg install mfac-mesa mfac-mesa-global`
 
    For Linux containers, follow the instructions on this page: <https://github.com/lfdevs/mesa-for-android-container/releases/latest>
 
@@ -173,7 +173,7 @@ Or, to run Anland: Termux with GNOME in Termux Native using the GitHub Termux re
    For example, in Termux Native:
 
    ```sh
-   apt-mark hold xwayland mesa mesa-vulkan-icd-freedreno weston layer-shell-qt mutter libical spidermonkey
+   apt-mark hold xwayland weston layer-shell-qt mutter libical spidermonkey
    ```
 
    Or in Debian 13 or Ubuntu 26.04 containers:
@@ -191,7 +191,7 @@ Or, to run Anland: Termux with GNOME in Termux Native using the GitHub Termux re
 > Create `$PREFIX/etc/apt/preferences.d/hold-anland-package`:
 >
 > ```text
-> Package: xwayland mesa mesa-vulkan-icd-freedreno weston layer-shell-qt mutter libical spidermonkey
+> Package: xwayland weston layer-shell-qt mutter libical spidermonkey
 > Pin: release *
 > Pin-Priority: -1
 > ```
