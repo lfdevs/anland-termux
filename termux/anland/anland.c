@@ -426,6 +426,13 @@ int main(int argc, char **argv)
         return 1;
     }
     signal(SIGPIPE, SIG_IGN);
+    /* Keep an exited bridge waitable even if the caller ignored SIGCHLD.
+     * Its PID must not be recycled before we reap it or use it for cleanup. */
+    action.sa_handler = SIG_DFL;
+    if (sigaction(SIGCHLD, &action, NULL) < 0) {
+        daemon_perror("sigaction SIGCHLD");
+        return 1;
+    }
 
     if (ensure_socket_parent(sock_path) < 0)
         return 1;
