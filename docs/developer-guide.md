@@ -363,7 +363,7 @@ Related Termux package pull request: https://github.com/lfdevs/termux-packages/p
 
 ## GitHub Actions
 
-The repository provides seven workflows in [`.github/workflows/`](../.github/workflows/). Packages and container images target ARM64. The packages, APKs, checksums, and container images produced by the workflows are for releases and subsequent integration verification; they do not replace runtime tests of display, input, audio, and other behavior on a physical Android device.
+The repository provides eight workflows in [`.github/workflows/`](../.github/workflows/). Packages and container images target ARM64. The packages, APKs, checksums, and container images produced by the workflows are for releases and subsequent integration verification; they do not replace runtime tests of display, input, audio, and other behavior on a physical Android device.
 
 > [!NOTE]
 > The `tag` used by package-build workflows (referred to below as TAG) is passed directly to `git clone -b`. Workflows do not verify whether a TAG belongs to the selected distribution, nor do they automatically replace the default TAG in the input field when the distribution changes.
@@ -392,6 +392,23 @@ Manual input:
 - `ref`: required Git reference to build; may be a branch, TAG, or commit. The default is `termux`.
 
 The build environment is fixed to JDK 21, Gradle 9.7.1, and Android NDK 29.0.14206865, and invokes both `tools/build-app.sh` and `tools/build-compatible-app.sh`. Pull-request builds add `-debug-<short SHA>` before the compatible suffix, for example `AnlandTermux-5.13.2-debug-70d1b85-compatible.apk`.
+
+### Build Anland Daemon
+
+Workflow file: [`build-anland-daemon.yml`](../.github/workflows/build-anland-daemon.yml)
+
+Builds the package defined by `packages/anland/build.sh` with the Termux package build system for `aarch64` on Ubuntu 26.04. It checks out `termux/termux-packages` at `master`, runs its Docker-based package builder, and uploads the resulting `.deb` and `sha256sums.txt` as workflow artifacts.
+
+Triggers:
+
+- Pull requests: runs for pull requests targeting `main` when `packages/anland/**`, `termux/**`, or this workflow file changes. It builds the pull request head commit from the head repository.
+- Manual: run with `workflow_dispatch`.
+
+Manual input:
+
+- `ref`: required Git reference to build; defaults to `main`.
+
+Before building, the workflow resolves the selected source to a commit and overrides `TERMUX_PKG_SRCURL` in the checked-out recipe with that commit's GitHub archive URL. The artifact confirms package build output; install and daemon runtime behavior still require separate validation.
 
 ### Build Docker Images
 
