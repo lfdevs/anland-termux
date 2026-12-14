@@ -6,25 +6,29 @@ LDLIBS ?=
 
 PREFIX ?= /data/data/com.termux/files/usr
 BINDIR ?= $(PREFIX)/bin
+SRC_DIR ?= .
+BUILD_DIR ?= .
 COMPATIBLE_BRIDGE ?= anland-compatible
 
-SOURCES = anland.c common/socket_utils.c
-OBJECTS = $(SOURCES:.c=.o)
+SOURCES = $(SRC_DIR)/anland.c $(SRC_DIR)/common/socket_utils.c
+OBJECTS = $(patsubst $(SRC_DIR)/%.c,$(BUILD_DIR)/%.o,$(SOURCES))
+PROGRAM = $(BUILD_DIR)/anland
 
 .PHONY: all clean install
 
-all: anland
+all: $(PROGRAM)
 
-anland: $(OBJECTS)
-	$(CC) $(LDFLAGS) -o $@ $(OBJECTS) $(LDLIBS)
+$(PROGRAM): $(OBJECTS)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(OBJECTS) $(LDLIBS)
 
-%.o: %.c
-	$(CC) $(CPPFLAGS) $(CFLAGS) -Wall -Wextra -Wpedantic -std=c11 -c -o $@ $<
+$(BUILD_DIR)/%.o: $(SRC_DIR)/%.c
+	@mkdir -p "$(@D)"
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Wall -Wextra -Wpedantic -std=c11 -c -o "$@" "$<"
 
-install: anland
+install: $(PROGRAM)
 	install -d "$(DESTDIR)$(BINDIR)"
-	install -m 0755 anland "$(DESTDIR)$(BINDIR)/anland"
-	install -m 0755 "$(COMPATIBLE_BRIDGE)" "$(DESTDIR)$(BINDIR)/$(COMPATIBLE_BRIDGE)"
+	install -m 0700 "$(PROGRAM)" "$(DESTDIR)$(BINDIR)/anland"
+	install -m 0755 "$(SRC_DIR)/$(COMPATIBLE_BRIDGE)" "$(DESTDIR)$(BINDIR)/$(COMPATIBLE_BRIDGE)"
 
 clean:
-	rm -f anland $(OBJECTS)
+	rm -f "$(PROGRAM)" $(OBJECTS)

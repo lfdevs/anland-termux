@@ -7,20 +7,26 @@ TERMUX_PKG_SKIP_SRC_EXTRACT=true
 
 termux_step_make() {
 	local repo_root
+	local -a make_args quiet_args=()
 	repo_root="$(realpath "$TERMUX_PKG_BUILDER_DIR/../..")"
+	make_args=(
+		-f "$repo_root/termux/anland/Makefile"
+		"SRC_DIR=$repo_root/termux/anland" "BUILD_DIR=$PWD"
+		"CC=$CC" "CPPFLAGS=$CPPFLAGS" "CFLAGS=$CFLAGS" "LDFLAGS=$LDFLAGS"
+	)
+	[[ "$TERMUX_QUIET_BUILD" == true ]] && quiet_args=(-s)
 
-	$CC $CPPFLAGS $CFLAGS -Wall -Wextra -Wpedantic -std=c11 \
-		"$repo_root/termux/anland/anland.c" \
-		"$repo_root/termux/anland/common/socket_utils.c" \
-		-o anland \
-		$LDFLAGS
+	make "${make_args[@]}" clean
+	make "${make_args[@]}" -j "$TERMUX_PKG_MAKE_PROCESSES" \
+		"${quiet_args[@]}" all
 }
 
 termux_step_make_install() {
 	local repo_root
 	repo_root="$(realpath "$TERMUX_PKG_BUILDER_DIR/../..")"
 
-	install -Dm700 anland "$TERMUX_PREFIX/bin/anland"
-	install -Dm755 "$repo_root/termux/anland/anland-compatible" \
-		"$TERMUX_PREFIX/bin/anland-compatible"
+	make -f "$repo_root/termux/anland/Makefile" \
+		SRC_DIR="$repo_root/termux/anland" BUILD_DIR="$PWD" \
+		CC="$CC" CPPFLAGS="$CPPFLAGS" CFLAGS="$CFLAGS" LDFLAGS="$LDFLAGS" \
+		-j 1 PREFIX="$TERMUX_PREFIX" DESTDIR= install
 }
