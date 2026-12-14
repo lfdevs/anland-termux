@@ -4,7 +4,6 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT_DIR="$ROOT_DIR/out"
 SRC_DIR="$ROOT_DIR/termux/anland"
-OUTPUT="$OUT_DIR/anland"
 
 is_termux() {
   [[ "${PREFIX:-}" == /data/data/com.termux/files/usr ]] ||
@@ -26,25 +25,19 @@ resolve_ndk_clang() {
   fi
 }
 
-mkdir -p "$OUT_DIR"
-
-if is_termux; then
-  make -C "$SRC_DIR" clean
-  make -C "$SRC_DIR"
-  cp "$SRC_DIR/anland" "$OUTPUT"
-  make -C "$SRC_DIR" clean
-else
+if ! is_termux; then
   CC="$(resolve_ndk_clang)" || {
     echo "NDK clang not found: aarch64-linux-android21-clang" >&2
-    echo "Expected it on PATH or at:" >&2
-    echo '  $ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android21-clang' >&2
+    echo "Set ANDROID_NDK_HOME or put the compiler on PATH." >&2
     exit 1
   }
-
-  "$CC" -O2 -Wall -Wextra -Wpedantic -std=c11 \
-    "$SRC_DIR/anland.c" \
-    "$SRC_DIR/common/socket_utils.c" \
-    -o "$OUTPUT"
+  export CC
 fi
 
-echo "Built $OUTPUT"
+mkdir -p "$OUT_DIR"
+build_dir="$(mktemp -d "$OUT_DIR/.anland-build.XXXXXXXX")"
+trap 'rm -r -- "$build_dir"' EXIT
+make -C "$SRC_DIR" BUILD_DIR="$build_dir" all bridge
+install -m 0700 "$build_dir/anland" "$OUT_DIR/anland"
+install -m 0444 "$build_dir/anland-bridge.jar" "$OUT_DIR/anland-bridge.jar"
+printf 'Built %s\n' "$OUT_DIR/anland" "$OUT_DIR/anland-bridge.jar"

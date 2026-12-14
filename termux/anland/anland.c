@@ -1,4 +1,7 @@
+#define _GNU_SOURCE
+
 #include <errno.h>
+#include <fcntl.h>
 #include <signal.h>
 #include <stdarg.h>
 #include <stdbool.h>
@@ -6,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/epoll.h>
+#include <sys/file.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/time.h>
@@ -13,6 +17,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "bridge.h"
 #include "common/protocol.h"
 #include "common/socket_utils.h"
 
@@ -29,7 +34,7 @@ struct client {
 static struct client *consumer;
 static struct client *producer;
 static int epoll_fd;
-static volatile bool running = true;
+static volatile sig_atomic_t running = 1;
 
 static struct screen_info stored_screen;
 static bool has_screen_info;
@@ -85,18 +90,24 @@ static const char *default_socket_path(void)
     return path;
 }
 
-static const char *parse_socket_path(int argc, char **argv)
+static const char *parse_socket_path(int argc, char **argv, bool *daemon_only)
 {
-    if (argc <= 1)
-        return default_socket_path();
-    if (strcmp(argv[1], "--socket") == 0) {
-        if (argc < 3 || argv[2][0] == '\0') {
-            daemon_log("usage: anland [--socket PATH] [PATH]\n");
-            exit(1);
+    const char *path = NULL;
+
+    for (int i = 1; i < argc; ++i) {
+        if (strcmp(argv[i], "--daemon-only") == 0) {
+            *daemon_only = true;
+        } else if (!path && strcmp(argv[i], "--socket") == 0) {
+            if (++i >= argc || !argv[i][0])
+                return NULL;
+            path = argv[i];
+        } else if (!path && argv[i][0] && argv[i][0] != '-') {
+            path = argv[i];
+        } else {
+            return NULL;
         }
-        return argv[2];
     }
-    return argv[1];
+    return path ? path : default_socket_path();
 }
 
 static int ensure_socket_parent(const char *sock_path)
@@ -124,10 +135,68 @@ static int ensure_socket_parent(const char *sock_path)
     return 0;
 }
 
+static int lock_socket_path(const char *sock_path)
+{
+    char path[sizeof(((struct sockaddr_un *)0)->sun_path) + sizeof(".lock")];
+    snprintf(path, sizeof(path), "%s.lock", sock_path);
+
+    int fd = open(path, O_CREAT | O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK, 0600);
+    if (fd < 0) {
+        daemon_perror("open socket lock");
+        return -1;
+    }
+    struct stat st;
+    if (fstat(fd, &st) < 0 || !S_ISREG(st.st_mode)) {
+        daemon_log("daemon: socket lock is not a regular file\n");
+        close(fd);
+        return -1;
+    }
+    if (flock(fd, LOCK_EX | LOCK_NB) < 0) {
+        daemon_perror("lock socket (another anland may be running)");
+        close(fd);
+        return -1;
+    }
+    /* Keep the lock file in place: unlinking it would let another process lock
+     * a different inode while this daemon still owns the socket. */
+    return fd;
+}
+
+static int bind_socket(int fd, const struct sockaddr_un *addr)
+{
+    if (bind(fd, (const struct sockaddr *)addr, sizeof(*addr)) == 0)
+        return 0;
+    if (errno != EADDRINUSE)
+        return -1;
+
+    struct stat st;
+    if (lstat(addr->sun_path, &st) < 0)
+        return -1;
+    if (!S_ISSOCK(st.st_mode)) {
+        errno = EADDRINUSE;
+        return -1;
+    }
+
+    /* Older daemons do not hold our lock. Probe only an existing socket, and
+     * only remove it if the kernel reports that nobody is listening. */
+    int probe = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
+    if (probe < 0)
+        return -1;
+    int result = connect(probe, (const struct sockaddr *)addr, sizeof(*addr));
+    int error = errno;
+    close(probe);
+    if (result == 0 || error != ECONNREFUSED) {
+        errno = EADDRINUSE;
+        return -1;
+    }
+    if (unlink(addr->sun_path) < 0)
+        return -1;
+    return bind(fd, (const struct sockaddr *)addr, sizeof(*addr));
+}
+
 static void handle_signal(int sig)
 {
     (void)sig;
-    running = false;
+    running = 0;
 }
 
 static void client_free(struct client *c)
@@ -343,50 +412,75 @@ static void handle_new_connection(int listen_fd)
 
 int main(int argc, char **argv)
 {
-    const char *sock_path = parse_socket_path(argc, argv);
+    bool daemon_only = false;
+    const char *sock_path = parse_socket_path(argc, argv, &daemon_only);
+    if (!sock_path) {
+        fputs("usage: anland [--daemon-only] [--socket PATH | PATH]\n", stderr);
+        return 1;
+    }
 
-    signal(SIGINT, handle_signal);
-    signal(SIGTERM, handle_signal);
+    struct sigaction action = { .sa_handler = handle_signal };
+    sigemptyset(&action.sa_mask);
+    if (sigaction(SIGINT, &action, NULL) < 0 || sigaction(SIGTERM, &action, NULL) < 0) {
+        daemon_perror("sigaction");
+        return 1;
+    }
     signal(SIGPIPE, SIG_IGN);
 
     if (ensure_socket_parent(sock_path) < 0)
         return 1;
+    int lock_fd = lock_socket_path(sock_path);
+    if (lock_fd < 0)
+        return 1;
 
-    unlink(sock_path);
-    int listen_fd = socket(AF_UNIX, SOCK_STREAM, 0);
+    int listen_fd = -1;
+    pid_t bridge_pid = 0;
+    bool bound = false;
+    int status = 1;
+    epoll_fd = -1;
+
+    listen_fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
     if (listen_fd < 0) {
         daemon_perror("socket");
-        return 1;
+        goto cleanup;
     }
 
-    struct sockaddr_un addr;
-    memset(&addr, 0, sizeof(addr));
-    addr.sun_family = AF_UNIX;
-    if (strlen(sock_path) >= sizeof(addr.sun_path)) {
-        daemon_log("daemon: socket path is too long\n");
-        return 1;
-    }
+    struct sockaddr_un addr = { .sun_family = AF_UNIX };
     memcpy(addr.sun_path, sock_path, strlen(sock_path) + 1);
-
-    if (bind(listen_fd, (struct sockaddr *)&addr, sizeof(addr)) < 0) {
+    if (bind_socket(listen_fd, &addr) < 0) {
         daemon_perror("bind");
-        return 1;
+        goto cleanup;
     }
+    bound = true;
     if (listen(listen_fd, 4) < 0) {
         daemon_perror("listen");
-        return 1;
+        goto cleanup;
     }
 
-    epoll_fd = epoll_create1(0);
+    epoll_fd = epoll_create1(EPOLL_CLOEXEC);
     struct epoll_event ev = { .events = EPOLLIN, .data.ptr = NULL };
-    epoll_ctl(epoll_fd, EPOLL_CTL_ADD, listen_fd, &ev);
+    if (epoll_fd < 0 || epoll_ctl(epoll_fd, EPOLL_CTL_ADD, listen_fd, &ev) < 0) {
+        daemon_perror("set up listening epoll event");
+        goto cleanup;
+    }
 
     daemon_log("daemon: listening on %s\n", sock_path);
+    if (!daemon_only && running)
+        bridge_pid = bridge_start(sock_path);
 
+    status = 0;
     struct epoll_event events[MAX_EVENTS];
     while (running) {
+        bridge_reap(&bridge_pid);
         int nfds = epoll_wait(epoll_fd, events, MAX_EVENTS, 1000);
-        for (int i = 0; i < nfds; i++) {
+        if (nfds < 0) {
+            if (errno == EINTR)
+                continue;
+            daemon_perror("epoll_wait");
+            status = 1;
+            break;
+        }
+        for (int i = 0; i < nfds && running; i++) {
             if (events[i].data.ptr == NULL) {
                 handle_new_connection(listen_fd);
             } else {
@@ -405,12 +499,18 @@ int main(int argc, char **argv)
         }
     }
 
+cleanup:
+    bridge_stop(bridge_pid);
     clear_deposited_fds();
     client_free(consumer);
     client_free(producer);
-    close(listen_fd);
-    close(epoll_fd);
-    unlink(sock_path);
+    if (listen_fd >= 0)
+        close(listen_fd);
+    if (epoll_fd >= 0)
+        close(epoll_fd);
+    if (bound)
+        unlink(sock_path);
+    close(lock_fd);
     daemon_log("daemon: shutdown\n");
-    return 0;
+    return status;
 }

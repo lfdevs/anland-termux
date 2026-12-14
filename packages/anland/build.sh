@@ -25,6 +25,7 @@ termux_step_make() {
 termux_step_make_install() {
 	local src_dir="$TERMUX_PKG_SRCDIR/termux/anland"
 
+	ANDROID_HOME="$ANDROID_HOME" AIDL="${TERMUX_D8%/*}/aidl" D8="$TERMUX_D8" \
 	make -f "$src_dir/Makefile" \
 		SRC_DIR="$src_dir" BUILD_DIR="$PWD" \
 		CC="$CC" CPPFLAGS="$CPPFLAGS" CFLAGS="$CFLAGS" LDFLAGS="$LDFLAGS" \
