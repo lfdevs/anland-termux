@@ -15,7 +15,7 @@ Based on Anland, this project connects the Android display client, the Termux da
   - The `standard` flavor uses the shared UID `com.termux` and is signed with `app/testkey_untrusted.jks` for the GitHub version of Termux.
   - The `compatible` flavor omits `sharedUserId`, keeps the same application ID, versionCode, and signing key, and appends `-compatible` to versionName.
 - `termux/anland/`: the `anland` daemon on the Termux side, which relays control messages and file descriptors between the Android display client and the Wayland producer. Its default socket is `$TMPDIR/anland/display_daemon.sock`; if `TMPDIR` is unset, it falls back to `/data/data/com.termux/files/usr/tmp/anland/display_daemon.sock`.
-- `termux/anland/anland-compatible`: Termux-side launcher for the compatible APK. It resolves the installed APK and starts `CompatibleBridge` with `app_process`.
+- `termux/anland/AnlandBridge.java`: entry point bundled in the Termux package. It detects the installed APK and starts `CompatibleBridge` when needed.
 - `packages/anland/`: draft Termux Packages recipe for building the daemon as a Termux package.
 - `scripts/`: Helper startup scripts for KDE Plasma, GNOME, and Weston in the Termux native environment and PRoot, Chroot, and LXC containers.
 - `images/`: ARM64 PRoot container image definitions for Debian 13 and Ubuntu 26.04. `images/packages.json` records download URLs for KWin, Mutter, Weston, XWayland, and Mesa build artifacts.
@@ -32,39 +32,24 @@ The standard APK relies on Android's shared-UID mechanism and is intended for th
 
 1. The `standard` flavor manifest declares `android:sharedUserId="com.termux"` and is signed with `app/testkey_untrusted.jks`. During installation, Android verifies that its signature matches the installed Termux package; when it does, both apps run under the same Linux UID.
 2. The `anland` daemon listens on `display_daemon.sock` as the Termux UID. Because the standard APK runs with that UID too, its display client can access the Unix socket without cross-UID socket permissions or an extra bridge process.
-3. After `MainActivity` configures the default or user-selected socket path, the native consumer calls `connect_to_deamon()` outside compatible mode. That function calls `connect_unix()` to connect directly to the daemon. This path neither starts `anland-compatible` nor uses Binder.
+3. After `MainActivity` configures the default or user-selected socket path, the native consumer calls `connect_to_deamon()` outside compatible mode. That function calls `connect_unix()` to connect directly to the daemon. This path does not use Binder.
 4. Once the control connection is established, the native display context sends the consumer hello and its display-side file descriptors. The daemon registers it as the consumer, then relays screen information and required file descriptors when the Wayland producer connects.
 
-This transport depends on the Termux and standard APK signatures matching. F-Droid Termux and variants signed with a different key cannot meet that condition, so Android rejects installation or updates of the standard APK; use the compatible APK in those environments. With the standard APK, start only the `anland` daemon, not `anland-compatible`.
+This transport depends on the Termux and standard APK signatures matching. F-Droid Termux and variants signed with a different key cannot meet that condition, so Android rejects installation or updates of the standard APK; use the compatible APK in those environments. Use the `anland` command for either variant.
 
 ### Compatible Transport
 
 The compatible APK follows the standalone Termux:X11 transport and does not need
 the F-Droid signing key:
 
-1. `anland-compatible` runs under the Termux UID and loads
-   `com.anland.termux.CompatibleBridge` from the installed APK with
-   `/system/bin/app_process`.
-2. `CompatibleBridge` connects to `display_daemon.sock` as the Termux UID,
-   keeps the connected `LocalSocket` open, and sends a package-targeted
-   broadcast containing an `ICompatibleBridge` Binder.
-3. `MainActivity` receives the Binder, calls `getConnection()`, and detaches the
-   returned `ParcelFileDescriptor`. `Native.nativeSetCompatibleFd()` gives the
-   duplicate fd to `connect_to_deamon_with_fd()`.
-4. The native display context owns that fd for its lifetime. Its existing
-   fallback protocol can redeposit fresh data/fence/audio fds over the same
-   control connection, so no Android-side Unix `connect()` is needed.
+1. Once it is listening, `anland` passes the resolved socket path to a child process. The child uses `/system/bin/app_process` to start `com.anland.termux.AnlandBridge` from the Termux package's `anland-bridge.jar`. It does not execute code from the installed APK.
+2. The entry point checks whether the installed app declares a shared UID. For the standard APK or if no APK is found, the child exits and the daemon keeps listening. For the compatible APK, it starts `CompatibleBridge`, which sends a package-targeted broadcast containing an `ICompatibleBridge` Binder.
+3. `MainActivity` calls `getConnection()` only once the Surface is ready. The bridge then connects to the daemon as the Termux UID and returns a duplicate socket fd. `Native.nativeSetCompatibleFd()` supplies it to `connect_to_deamon_with_fd()`. Do not connect ahead of time: the daemon waits for the consumer hello synchronously.
+4. The native display context owns that fd for its lifetime. The existing fallback protocol can still redeposit data/fence/audio fds over the same connection without changes to the producer. The bridge continues to broadcast its Binder so a recreated Activity can reconnect.
 
-The user starts `anland-compatible [SOCKET_PATH]` from Termux, just as the
-standalone Termux:X11 command starts its entry point. The bridge keeps running
-and republishes its package-targeted Binder so an Activity recreated later can
-obtain another duplicate fd; no F-Droid signing key or Termux plugin permission
-is involved.
+The daemon manages the bridge child's lifetime. For debugging, `anland --daemon-only` skips the bridge. Both `anland PATH` and `anland --socket PATH` still select a socket path. When using a custom path with the standard APK, set the same path in the app. In PRoot, continue to use `--shared-tmp` to share the socket directory.
 
-R8 must preserve the class name `com.anland.termux.CompatibleBridge` and its
-`public static void main(String[])` entry point, which is called externally by
-`app_process`. Keep the explicit rule in `app/proguard-rules.pro` when changing
-build optimization; Android component and JNI keep rules do not cover this entry.
+The APK retains `CompatibleBridge.main()` and its R8 keep rule for older Termux packages. The new package builds the bridge from the same Java and AIDL sources without loading the entry point from the APK.
 
 ## Debugging
 
@@ -263,14 +248,14 @@ Build script:
 tools/build-termux-anland.sh
 ```
 
-When this is run inside Termux, the output is a Termux executable:
+The script uses a native compiler in Termux and the Android NDK on a Linux host. The bridge also requires a JDK, `aidl`, `d8`, and an Android platform `android.jar`. Set `ANDROID_HOME` for an SDK installation, or select individual tools and files with `JAVAC`, `AIDL`, `D8`, and `ANDROID_JAR`.
 
 ```text
 out/anland
+out/anland-bridge.jar
 ```
 
-`make -C termux/anland install` and the package recipe also install the
-`anland-compatible` launcher required by the compatible APK.
+When copying the artifacts manually, keep them together and keep the JAR read-only. `make -C termux/anland install` and the package recipe install them to `$PREFIX/bin/anland` and `$PREFIX/libexec/anland/anland-bridge.jar`, respectively. They no longer install an `anland-compatible` command.
 
 The draft Termux package recipe is located at:
 
@@ -401,7 +386,7 @@ Builds the package defined by `packages/anland/build.sh` with the Termux package
 
 Triggers:
 
-- Pull requests: runs for pull requests targeting `main` when `packages/anland/**`, `termux/**`, or this workflow file changes. It builds the pull request head commit from the head repository.
+- Pull requests: runs for pull requests targeting `main` when the package recipe, `termux/**`, the bridge Java/AIDL sources, `tools/build-termux-bridge.sh`, or this workflow file changes. It builds the pull request head commit from the head repository.
 - Manual: run with `workflow_dispatch`.
 
 Manual input:

@@ -6,8 +6,8 @@
 # native_consumer.c calls these methods through GetMethodID on Clipboard.
 -keep class com.anland.termux.Clipboard { *; }
 
-# The Termux anland-compatible script invokes this entry point by its exact name
-# through app_process. It is not reachable from Android components in the APK.
+# Older Termux packages invoke this APK entry point by name through app_process.
+# The packaged bridge does not depend on it.
 -keep class com.anland.termux.CompatibleBridge {
     public static void main(java.lang.String[]);
 }
