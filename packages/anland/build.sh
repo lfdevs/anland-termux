@@ -31,3 +31,25 @@ termux_step_make_install() {
 		CC="$CC" CPPFLAGS="$CPPFLAGS" CFLAGS="$CFLAGS" LDFLAGS="$LDFLAGS" \
 		-j 1 PREFIX="$TERMUX_PREFIX" DESTDIR= install
 }
+
+termux_step_post_massage() {
+	if [[ "$TERMUX_PACKAGE_FORMAT" == "pacman" ]]; then
+		chmod 0444 libexec/anland/anland-bridge.jar
+	fi
+}
+
+termux_step_create_debscripts() {
+	[[ "$TERMUX_PACKAGE_FORMAT" == "debian" ]] || return 0
+
+	# Termux dpkg reopens the extracted file for writing during unpack.
+	# Remove write permission only after unpack so ART can load the JAR.
+	cat > postinst <<-EOF
+		#!/system/bin/sh
+		set -eu
+
+		if [ "\$1" = configure ]; then
+			/system/bin/chmod 0444 "\${DPKG_ROOT:-}$TERMUX_PREFIX/libexec/anland/anland-bridge.jar"
+		fi
+	EOF
+	chmod 0755 postinst
+}
