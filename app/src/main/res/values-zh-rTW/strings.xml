@@ -120,6 +120,7 @@
     <string name="user_action_media_keys">媒體按鍵</string>
     <string name="user_response_no_action">無操作</string>
     <string name="user_response_toggle_soft_keyboard">切換軟鍵盤</string>
+    <string name="user_response_toggle_virtual_keyboard">切換虛擬鍵盤</string>
     <string name="user_response_toggle_additional_key_bar">切換擴充按鍵列</string>
     <string name="user_response_toggle_floating_hud">循環切換浮動 HUD 配置</string>
     <string name="user_response_open_preferences">開啟設定</string>

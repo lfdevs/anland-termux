@@ -120,6 +120,7 @@
     <string name="user_action_media_keys">Media keys</string>
     <string name="user_response_no_action">No action</string>
     <string name="user_response_toggle_soft_keyboard">Toggle soft keyboard</string>
+    <string name="user_response_toggle_virtual_keyboard">Toggle virtual keyboard</string>
     <string name="user_response_toggle_additional_key_bar">Toggle additional key bar</string>
     <string name="user_response_toggle_floating_hud">Cycle floating HUD layouts</string>
     <string name="user_response_open_preferences">Open preferences</string>

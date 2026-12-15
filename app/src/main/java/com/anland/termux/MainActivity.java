@@ -553,6 +553,8 @@ public class MainActivity extends ComponentActivity
         switch (response) {
             case UserActions.TOGGLE_SOFT_KEYBOARD:
                 return R.string.notification_action_toggle_ime;
+            case UserActions.TOGGLE_VIRTUAL_KEYBOARD:
+                return R.string.user_response_toggle_virtual_keyboard;
             case UserActions.TOGGLE_ADDITIONAL_KEY_BAR:
                 return R.string.notification_action_toggle_extra_keys;
             case UserActions.TOGGLE_FLOATING_HUD:
@@ -802,6 +804,9 @@ public class MainActivity extends ComponentActivity
         switch (response) {
             case UserActions.TOGGLE_SOFT_KEYBOARD:
                 systemIme.toggleSystemKeyboard();
+                break;
+            case UserActions.TOGGLE_VIRTUAL_KEYBOARD:
+                toggleVirtualKeyboard();
                 break;
             case UserActions.TOGGLE_ADDITIONAL_KEY_BAR:
                 toggleExtraKeysBar();
