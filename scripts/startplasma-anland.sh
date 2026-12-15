@@ -73,6 +73,21 @@ wait_for_socket() {
     [[ -S $socket_path ]]
 }
 
+wait_for_anland_daemon() {
+    local socket_path=$1 daemon_pid=$2 log_path=$3
+    local attempt
+
+    # An old socket can still exist until the new daemon claims the path.
+    for ((attempt = 0; attempt < 50; ++attempt)); do
+        kill -0 "$daemon_pid" 2> /dev/null || return 1
+        if [[ -S $socket_path ]] && grep -Fq -- "daemon: listening on $socket_path" "$log_path"; then
+            return 0
+        fi
+        sleep 0.1
+    done
+    return 1
+}
+
 process_matches_anland_socket() {
     local proc_dir=$1
     local socket_path=$2
@@ -86,6 +101,10 @@ process_matches_anland_socket() {
     while IFS= read -r -d '' entry; do
         process_args+=("$entry")
     done < "$proc_dir/cmdline"
+
+    while [[ ${process_args[1]:-} == --daemon-only ]]; do
+        process_args=("${process_args[0]}" "${process_args[@]:2}")
+    done
 
     if [[ ${#process_args[@]} -eq 1 ]]; then
         # A daemon without arguments uses its own TMPDIR, which may differ from
@@ -141,7 +160,7 @@ stop_anland_daemon() {
 
 prepare_anland_daemon() {
     local socket_path=$1
-    local anland_pid
+    local anland_pid anland_log="${socket_path%/*}/anland.log"
 
     if ! command -v anland > /dev/null 2>&1; then
         printf '%b\n' "${RED}The anland command is missing. Install the Anland Termux package first.${NC}" >&2
@@ -155,11 +174,11 @@ prepare_anland_daemon() {
     fi
 
     stop_anland_daemon "$socket_path" || return 1
-    rm -f -- "$socket_path" || return 1
-    anland --socket "$socket_path" > "${socket_path%/*}/anland.log" 2>&1 &
+    : > "$anland_log" || return 1
+    anland --socket "$socket_path" >> "$anland_log" 2>&1 &
     anland_pid=$!
-    if ! wait_for_socket "$socket_path" || ! kill -0 "$anland_pid" 2> /dev/null; then
-        printf '%b\n' "${RED}The Anland daemon failed to create $socket_path. See ${socket_path%/*}/anland.log.${NC}" >&2
+    if ! wait_for_anland_daemon "$socket_path" "$anland_pid" "$anland_log"; then
+        printf '%b\n' "${RED}The Anland daemon failed to listen on $socket_path. See $anland_log.${NC}" >&2
         return 1
     fi
 }

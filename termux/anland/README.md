@@ -23,17 +23,17 @@ anland /custom/path/display_daemon.sock
 anland --socket /custom/path/display_daemon.sock
 ```
 
-The package also installs `anland-compatible`. It starts the compatible APK's
-Termux-side Binder bridge, which connects to the daemon as the Termux UID and
-passes a duplicate socket fd to the app:
+Use `anland` with either APK. The standard APK connects directly; for the
+compatible APK, `anland` starts a package-provided Binder bridge that passes a
+connected socket fd to the app. Run `anland --daemon-only` to skip the bridge.
+
+`make -C termux/anland` builds the native daemon alone. The bridge requires a
+JDK, `aidl`, `d8`, and an Android platform `android.jar`. See the
+[developer guide](../../docs/developer-guide.md#anland-daemon) for the build
+script and how to select the SDK tools.
+
+To build and install both components into the Termux prefix:
 
 ```sh
-anland-compatible
-```
-
-Build inside Termux:
-
-```sh
-make -C termux/anland
 make -C termux/anland install
 ```

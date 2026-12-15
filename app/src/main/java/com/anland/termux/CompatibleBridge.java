@@ -16,9 +16,8 @@ import java.lang.reflect.Method;
 /**
  * Termux-side entry point for the APK without sharedUserId.
  *
- * The command installed by the Anland Termux package starts this class with
- * app_process. It connects to the daemon as the Termux UID and publishes a
- * Binder which lets the Android app duplicate that connected socket fd.
+ * Runs under app_process as the Termux UID and publishes a Binder which lets
+ * the Android app duplicate a connected daemon socket fd.
  */
 public final class CompatibleBridge {
     public static final String ACTION_START = "com.anland.termux.COMPATIBLE_BRIDGE_START";
@@ -29,17 +28,13 @@ public final class CompatibleBridge {
     private final Context context;
     private final BridgeBinder binder;
 
-    private CompatibleBridge(String socketPath) throws IOException {
-        context = createContext();
-        if (context == null)
-            throw new IOException("could not create an Android system context");
+    private CompatibleBridge(Context context, String socketPath) {
+        this.context = context;
         binder = new BridgeBinder(socketPath);
     }
 
     public static void main(String[] args) {
-        if (Looper.getMainLooper() == null)
-            Looper.prepareMainLooper();
-
+        // Keep the APK entry point for older Termux packages.
         String socketPath = args.length == 1 ? args[0] : null;
         if (socketPath == null || socketPath.isEmpty()) {
             System.err.println("usage: CompatibleBridge SOCKET_PATH");
@@ -47,11 +42,17 @@ public final class CompatibleBridge {
         }
 
         try {
-            new CompatibleBridge(socketPath).run();
+            start(createContext(), socketPath);
         } catch (Exception e) {
             Log.e(TAG, "compatible bridge failed", e);
             e.printStackTrace(System.err);
         }
+    }
+
+    static void start(Context context, String socketPath) throws IOException {
+        if (context == null)
+            throw new IOException("could not create an Android system context");
+        new CompatibleBridge(context, socketPath).run();
     }
 
     private void run() {
@@ -85,7 +86,9 @@ public final class CompatibleBridge {
         }
     }
 
-    private static Context createContext() {
+    static Context createContext() {
+        if (Looper.getMainLooper() == null)
+            Looper.prepareMainLooper();
         try {
             Class<?> activityThreadClass = Class.forName("android.app.ActivityThread");
             Class<?> unsafeClass = Class.forName("sun.misc.Unsafe");

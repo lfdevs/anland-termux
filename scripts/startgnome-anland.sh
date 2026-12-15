@@ -109,6 +109,21 @@ wait_for_wireplumber() {
     return 1
 }
 
+wait_for_anland_daemon() {
+    local socket_path=$1 daemon_pid=$2 log_path=$3
+    local attempt
+
+    # An old socket can still exist until the new daemon claims the path.
+    for ((attempt = 0; attempt < 50; ++attempt)); do
+        kill -0 "$daemon_pid" 2> /dev/null || return 1
+        if [[ -S $socket_path ]] && grep -Fq -- "daemon: listening on $socket_path" "$log_path"; then
+            return 0
+        fi
+        sleep 0.1
+    done
+    return 1
+}
+
 process_matches_anland_socket() {
     local proc_dir=$1
     local socket_path=$2
@@ -122,6 +137,10 @@ process_matches_anland_socket() {
     while IFS= read -r -d '' entry; do
         process_args+=("$entry")
     done < "$proc_dir/cmdline"
+
+    while [[ ${process_args[1]:-} == --daemon-only ]]; do
+        process_args=("${process_args[0]}" "${process_args[@]:2}")
+    done
 
     if [[ ${#process_args[@]} -eq 1 ]]; then
         [[ -n ${TMPDIR:-} && $socket_path == "$TMPDIR/anland/display_daemon.sock" ]]
@@ -409,7 +428,7 @@ clean_gnome_socket() {
 }
 
 prepare_termux_native() {
-    local anland_pid
+    local anland_pid anland_log
 
     if [[ -z ${TMPDIR:-} ]]; then
         print_error "TMPDIR is not set in the Termux environment."
@@ -430,12 +449,12 @@ prepare_termux_native() {
     fi
 
     stop_anland_daemon "$ANLAND_SOCKET"
-    rm -f -- "$ANLAND_SOCKET"
-    anland --socket "$ANLAND_SOCKET" \
-        > "${ANLAND_SOCKET%/*}/anland.log" 2>&1 &
+    anland_log="${ANLAND_SOCKET%/*}/anland.log"
+    : > "$anland_log" || return 1
+    anland --socket "$ANLAND_SOCKET" >> "$anland_log" 2>&1 &
     anland_pid=$!
-    if ! wait_for_socket "$ANLAND_SOCKET" || ! kill -0 "$anland_pid" 2> /dev/null; then
-        print_error "The Anland daemon failed to create $ANLAND_SOCKET. See ${ANLAND_SOCKET%/*}/anland.log."
+    if ! wait_for_anland_daemon "$ANLAND_SOCKET" "$anland_pid" "$anland_log"; then
+        print_error "The Anland daemon failed to listen on $ANLAND_SOCKET. See $anland_log."
         return 1
     fi
 }

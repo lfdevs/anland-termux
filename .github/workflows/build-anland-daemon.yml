@@ -7,6 +7,9 @@ on:
     paths:
       - "packages/anland/**"
       - "termux/**"
+      - "tools/build-termux-bridge.sh"
+      - "app/src/main/java/com/anland/termux/CompatibleBridge.java"
+      - "app/src/main/aidl/com/anland/termux/ICompatibleBridge.aidl"
       - ".github/workflows/build-anland-daemon.yml"
   workflow_dispatch:
     inputs:
