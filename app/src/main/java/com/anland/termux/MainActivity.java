@@ -1,7 +1,6 @@
 package com.anland.termux;
 
 import android.Manifest;
-import android.app.Activity;
 import android.app.AppOpsManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -47,12 +46,13 @@ import android.view.inputmethod.InputMethodManager;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 import android.util.DisplayMetrics;   // ADDED
+import androidx.activity.ComponentActivity;
 import com.anland.termux.hud.HudOverlayView;
 
 import java.nio.charset.StandardCharsets;
 
 
-public class MainActivity extends Activity
+public class MainActivity extends ComponentActivity
         implements SurfaceHolder.Callback, SystemIME.Host {
     private static final String TAG = "Anland";
     public static final String ACTION_EDIT_HUD = "com.anland.termux.action.EDIT_HUD";
@@ -196,7 +196,6 @@ public class MainActivity extends Activity
 
     public static MainActivity sInstance;
 
-    // ADDED: VirtualKeyboardView instance
     private VirtualKeyboardView virtualKeyboardView;
 
     // ==================== 触摸板相关设置 ====================
@@ -373,25 +372,15 @@ public class MainActivity extends Activity
             .getBoolean(KEY_KEYBOARD_FLOATING, true);
         buildExtraKeysBar();
 
-        // ADDED: Create VirtualKeyboardView (hidden initially)
-        virtualKeyboardView = new VirtualKeyboardView(this);
-        virtualKeyboardView.setVisibility(View.GONE);
-        virtualKeyboardView.setOnKeyEventListener(new VirtualKeyboardView.OnKeyEventListener() {
-            @Override
-            public void onKeyDown(int scanCode) {
-                Native.nativeSendKey(0, scanCode);
-            }
-            @Override
-            public void onKeyUp(int scanCode) {
-                Native.nativeSendKey(1, scanCode);
-            }
-        });
-        // Add to root with no gravity – we will position manually.
-        root.addView(virtualKeyboardView, new FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.WRAP_CONTENT,
-            FrameLayout.LayoutParams.WRAP_CONTENT,
-            Gravity.NO_GRAVITY
-        ));
+        virtualKeyboardView = new VirtualKeyboardView(this,
+                (action, evdevCode) -> Native.nativeSendKey(action, evdevCode),
+                () -> systemIme.toggleSystemKeyboard(),
+                this::toggleVirtualKeyboard);
+        FrameLayout.LayoutParams keyboardParams = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM);
+        root.addView(virtualKeyboardView, keyboardParams);
         mHudOverlay = new HudOverlayView(this,
                 getSharedPreferences(PREFS_NAME, MODE_PRIVATE),
                 new HudOverlayView.HudHost() {
@@ -426,27 +415,6 @@ public class MainActivity extends Activity
                 FrameLayout.LayoutParams.MATCH_PARENT));
         setHudOverlayVisible(getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
                 .getBoolean(KEY_USE_HUD_OVERLAY, false));
-        // Reposition the virtual keyboard when the root layout size changes
-        // (e.g. freeform / small-window mode resize).
-        root.addOnLayoutChangeListener((v, left, top, right, bottom,
-                oldLeft, oldTop, oldRight, oldBottom) -> {
-            int newW = right - left;
-            int newH = bottom - top;
-            int oldW = oldRight - oldLeft;
-            int oldH = oldBottom - oldTop;
-            Log.d("VirtualKeyboard", "root layout changed: " + newW + "x" + newH
-                    + " (was " + oldW + "x" + oldH + ")");
-            if (newW != oldW || newH != oldH) {
-                if (virtualKeyboardView != null
-                        && virtualKeyboardView.getVisibility() == View.VISIBLE) {
-                    positionVirtualKeyboard();
-                }
-            }
-        });
-        // Positioning happens lazily the first time the keyboard is shown
-        // (see toggleVirtualKeyboard). Positioning it here would spin forever:
-        // the view starts GONE and a GONE view is never measured.
-
         setContentView(root);
         // Establish a focused descendant after attachment so the DecorView routes
         // input through the surface even while the extra-keys bar is hidden.
@@ -610,43 +578,6 @@ public class MainActivity extends Activity
             default:
                 return 0;
         }
-    }
-
-    // ADDED: Helper to position virtual keyboard at bottom-center
-    private void positionVirtualKeyboard() {
-        if (virtualKeyboardView == null) return;
-        int w = virtualKeyboardView.getMeasuredWidth();
-        int h = virtualKeyboardView.getMeasuredHeight();
-        if (w <= 0 || h <= 0) {
-            // Only retry while the keyboard is actually visible. A GONE view is
-            // never measured (width/height stay 0), so reposting unconditionally
-            // would re-queue this Runnable on the main thread every frame forever
-            // and cause global jank/卡顿 even while the keyboard is hidden.
-            if (virtualKeyboardView.getVisibility() == View.VISIBLE) {
-                virtualKeyboardView.post(this::positionVirtualKeyboard);
-            }
-            return;
-        }
-        // Use the root layout's dimensions instead of DisplayMetrics so that
-        // positioning is correct in freeform / small-window mode.
-        int parentW = mRoot.getWidth();
-        int parentH = mRoot.getHeight();
-        if (parentW <= 0 || parentH <= 0) {
-            // Root not laid out yet — retry next frame.
-            if (virtualKeyboardView.getVisibility() == View.VISIBLE) {
-                virtualKeyboardView.post(this::positionVirtualKeyboard);
-            }
-            return;
-        }
-        float x = (parentW - w) / 2f;
-        float y = parentH - h - dpToPx(50);
-        // Clamp to visible area.
-        x = Math.max(0, Math.min(x, parentW - w));
-        y = Math.max(0, Math.min(y, parentH - h));
-        virtualKeyboardView.setX(x);
-        virtualKeyboardView.setY(y);
-        Log.d("VirtualKeyboard", "positionVirtualKeyboard: x=" + x + ", y=" + y
-                + " parent=" + parentW + "x" + parentH + " view=" + w + "x" + h);
     }
 
     private int dpToPx(int dp) {
@@ -1008,6 +939,7 @@ public class MainActivity extends Activity
             surfaceView.releasePointerCapture();
         releaseAllMouseButtons();
         resetCapturedTouchpadGesture();
+        if (virtualKeyboardView != null) virtualKeyboardView.releaseHeldKeys();
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         if (nm != null) nm.cancel(NOTIFICATION_ID);
         DisplayManager dm = getSystemService(DisplayManager.class);
@@ -1057,7 +989,7 @@ public class MainActivity extends Activity
             refreshHudOverlay();
             if (mVirtualKeyboardVisibleBeforePip && virtualKeyboardView != null) {
                 virtualKeyboardView.setVisibility(View.VISIBLE);
-                virtualKeyboardView.post(this::positionVirtualKeyboard);
+                virtualKeyboardView.bringToFront();
             }
             mVirtualKeyboardVisibleBeforePip = false;
         }
@@ -1333,13 +1265,9 @@ public class MainActivity extends Activity
         if (virtualKeyboardView.getVisibility() == View.VISIBLE) {
             virtualKeyboardView.setVisibility(View.GONE);
         } else {
-            Log.d("VirtualKeyboard", "toggle: showing keyboard, mRoot="
-                    + mRoot.getWidth() + "x" + mRoot.getHeight());
             virtualKeyboardView.setVisibility(View.VISIBLE);
             virtualKeyboardView.bringToFront();
-            // Re-position it (in case screen size changed)
-            positionVirtualKeyboard();
-            // Hide the system IME to avoid overlap with the floating keyboard.
+            // Hide the system IME to avoid overlap with the PC keyboard.
             InputMethodManager imm = getSystemService(InputMethodManager.class);
             if (imm != null && getCurrentFocus() != null) {
                 imm.hideSoftInputFromWindow(getCurrentFocus().getWindowToken(), 0);
