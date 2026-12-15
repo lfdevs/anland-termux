@@ -44,11 +44,11 @@ termux_step_create_debscripts() {
 	# Termux dpkg reopens the extracted file for writing during unpack.
 	# Remove write permission only after unpack so ART can load the JAR.
 	cat > postinst <<-EOF
-		#!/system/bin/sh
+		#!$TERMUX_PREFIX/bin/sh
 		set -eu
 
 		if [ "\$1" = configure ]; then
-			/system/bin/chmod 0444 "\${DPKG_ROOT:-}$TERMUX_PREFIX/libexec/anland/anland-bridge.jar"
+			chmod 0444 "\${DPKG_ROOT:-}$TERMUX_PREFIX/libexec/anland/anland-bridge.jar"
 		fi
 	EOF
 	chmod 0755 postinst
