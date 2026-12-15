@@ -372,4 +372,9 @@
     <string name='hud_controls_switch'>Show floating HUD controls</string>
     <string name='hud_controls_hint'>Show editable touchpad, D-pad, stick and shortcut controls.</string>
     <string name='hud_edit_layout'>Edit floating control layout</string>
+
+    <!-- PC keyboard UI labels -->
+    <string name="pc_keyboard_title">Virtual keyboard</string>
+    <string name="pc_keyboard_android">Soft keyboard</string>
+    <string name="pc_keyboard_hide">Hide</string>
 </resources>

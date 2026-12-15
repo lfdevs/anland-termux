@@ -372,4 +372,9 @@
     <string name='hud_controls_switch'>顯示浮動 HUD 控制項</string>
     <string name='hud_controls_hint'>顯示可編輯的觸控板、方向鍵、搖桿與快速鍵控制項。</string>
     <string name='hud_edit_layout'>編輯浮動控制項配置</string>
+
+    <!-- PC keyboard UI labels -->
+    <string name="pc_keyboard_title">虛擬鍵盤</string>
+    <string name="pc_keyboard_android">軟鍵盤</string>
+    <string name="pc_keyboard_hide">隱藏</string>
 </resources>
