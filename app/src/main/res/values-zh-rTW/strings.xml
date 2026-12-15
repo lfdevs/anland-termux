@@ -4,7 +4,7 @@
 
     <!-- Titles / section headers -->
     <string name="settings_title">設定</string>
-    <string name="section_virtual_keyboard">虛擬鍵盤按鍵</string>
+    <string name="section_soft_keyboard">軟鍵盤按鍵</string>
     <string name="section_extra_keys">擴充按鍵列</string>
     <string name="section_custom_layout">自訂擴充按鍵配置</string>
     <string name="section_touchpad">觸控板設定</string>

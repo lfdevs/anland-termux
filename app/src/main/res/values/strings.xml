@@ -4,7 +4,7 @@
 
     <!-- Titles / section headers -->
     <string name="settings_title">Settings</string>
-    <string name="section_virtual_keyboard">Virtual Keyboard Key</string>
+    <string name="section_soft_keyboard">Soft Keyboard Key</string>
     <string name="section_extra_keys">Extra Keys Bar</string>
     <string name="section_custom_layout">Custom Extra Keys Layout</string>
     <string name="section_touchpad">Touchpad Settings</string>

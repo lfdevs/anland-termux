@@ -532,7 +532,7 @@ private fun KeyBindingSetting(activity: SettingsActivity, prefs: SharedPreferenc
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    stringResource(R.string.section_virtual_keyboard),
+                    stringResource(R.string.section_soft_keyboard),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
