@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -623,6 +624,7 @@ private fun VirtualKeyboardLayoutSetting(prefs: SharedPreferences) {
     val opacity = rememberIntPref(prefs, PcKeyboardSettings.OPACITY, PcKeyboardSettings.DEFAULT_OPACITY)
     val hidden = rememberStringPref(prefs, PcKeyboardSettings.HIDDEN_KEYS, "")
     val hiddenGroups = hidden.value.split(',').filter { it.isNotBlank() }.toSet()
+    var showHiddenKeysDialog by rememberSaveable { mutableStateOf(false) }
     val groups = listOf(
         "function" to R.string.pc_keyboard_group_function,
         "nav" to R.string.pc_keyboard_group_navigation,
@@ -654,37 +656,55 @@ private fun VirtualKeyboardLayoutSetting(prefs: SharedPreferences) {
         ) { updated ->
             opacity.value = updated
         }
-        Text(
-            stringResource(R.string.pc_keyboard_hidden_keys),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            stringResource(R.string.pc_keyboard_hidden_keys_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        groups.forEach { (group, label) ->
-            val checked = group in hiddenGroups
-            androidx.compose.material3.ListItem(
-                modifier = Modifier.fillMaxWidth().clickable {
-                    val next = if (checked) hiddenGroups - group else hiddenGroups + group
-                    hidden.value = next.sorted().joinToString(",")
-                    prefs.edit().putString(PcKeyboardSettings.HIDDEN_KEYS, hidden.value).apply()
-                },
-                colors = androidx.compose.material3.ListItemDefaults.colors(
-                    containerColor = Color.Transparent
-                ),
-                headlineContent = { Text(stringResource(label)) },
-                trailingContent = {
-                    Switch(checked = checked, onCheckedChange = { enabled ->
-                        val next = if (enabled) hiddenGroups + group else hiddenGroups - group
-                        hidden.value = next.sorted().joinToString(",")
-                        prefs.edit().putString(PcKeyboardSettings.HIDDEN_KEYS, hidden.value).apply()
-                    })
-                }
+        Column(
+            modifier = Modifier.fillMaxWidth()
+                .heightIn(min = 72.dp)
+                .clickable { showHiddenKeysDialog = true }
+                .padding(vertical = 8.dp),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(stringResource(R.string.pc_keyboard_hidden_keys))
+            Text(
+                stringResource(R.string.pc_keyboard_hidden_keys_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+    }
+
+    if (showHiddenKeysDialog) {
+        AlertDialog(
+            onDismissRequest = { showHiddenKeysDialog = false },
+            title = { Text(stringResource(R.string.pc_keyboard_hidden_keys)) },
+            text = {
+                Column {
+                    groups.forEach { (group, label) ->
+                        val checked = group in hiddenGroups
+                        ListItem(
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                val next = if (checked) hiddenGroups - group else hiddenGroups + group
+                                hidden.value = next.sorted().joinToString(",")
+                                prefs.edit().putString(PcKeyboardSettings.HIDDEN_KEYS, hidden.value).apply()
+                            },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            headlineContent = { Text(stringResource(label)) },
+                            trailingContent = {
+                                Switch(checked = checked, onCheckedChange = { enabled ->
+                                    val next = if (enabled) hiddenGroups + group else hiddenGroups - group
+                                    hidden.value = next.sorted().joinToString(",")
+                                    prefs.edit().putString(PcKeyboardSettings.HIDDEN_KEYS, hidden.value).apply()
+                                })
+                            }
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showHiddenKeysDialog = false }) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            }
+        )
     }
 }
 
