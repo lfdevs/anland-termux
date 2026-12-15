@@ -13,6 +13,7 @@
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/time.h>
+#include <sys/uio.h>
 #include <sys/un.h>
 #include <time.h>
 #include <unistd.h>
@@ -22,17 +23,26 @@
 #include "common/socket_utils.h"
 
 #define MAX_EVENTS 16
+#define MAX_PENDING_CLIENTS 32
 /* Hello fd set: { buf_ready, fence, data, shm, audio }. The daemon only relays
  * the fds; it never interprets the slots. */
 #define MAX_FDS    5
 
 struct client {
     int  ctrl_fd;
-    bool is_consumer;
+    bool pending_hello;
+    uint8_t hello_buf[sizeof(struct ctrl_msg)];
+    size_t hello_len;
+    int hello_fds[MAX_FDS];
+    int hello_fd_count;
+    struct client *next;
 };
 
 static struct client *consumer;
 static struct client *producer;
+static struct client *pending_clients;
+static struct client *retired_clients;
+static unsigned int pending_count;
 static int epoll_fd;
 static volatile sig_atomic_t running = 1;
 
@@ -199,14 +209,40 @@ static void handle_signal(int sig)
     running = 0;
 }
 
-static void client_free(struct client *c)
+static void remove_pending_client(struct client *c)
 {
-    if (!c) return;
-    if (c->ctrl_fd >= 0) {
-        epoll_ctl(epoll_fd, EPOLL_CTL_DEL, c->ctrl_fd, NULL);
-        close(c->ctrl_fd);
+    struct client **link = &pending_clients;
+
+    while (*link && *link != c)
+        link = &(*link)->next;
+    if (*link) {
+        *link = c->next;
+        --pending_count;
     }
-    free(c);
+    c->next = NULL;
+    c->pending_hello = false;
+}
+
+static void retire_client(struct client *c)
+{
+    for (int i = 0; i < c->hello_fd_count; i++)
+        close(c->hello_fds[i]);
+    epoll_ctl(epoll_fd, EPOLL_CTL_DEL, c->ctrl_fd, NULL);
+    close(c->ctrl_fd);
+    c->ctrl_fd = -1;
+
+    /* An epoll event in the current batch can still reference this client. */
+    c->next = retired_clients;
+    retired_clients = c;
+}
+
+static void free_retired_clients(void)
+{
+    while (retired_clients) {
+        struct client *c = retired_clients;
+        retired_clients = c->next;
+        free(c);
+    }
 }
 
 static void clear_deposited_fds(void)
@@ -262,16 +298,14 @@ static void try_deliver_fds(void)
  * it. Used both for real disconnects (EPOLLHUP / recv error) and to evict a stale
  * client when a new one takes over the same role -- whether the old client is still
  * alive or already a ghost, finding one is reason enough to drop it.
- *
- * The role pointer is cleared BEFORE client_free() so that any event still queued for
- * this client in the current epoll batch fails the "is it a current role?" guard in
- * the main loop and is skipped instead of dereferencing freed memory.
  */
 static void drop_client(struct client *c)
 {
     if (!c)
         return;
-    if (c == consumer) {
+    if (c->pending_hello) {
+        remove_pending_client(c);
+    } else if (c == consumer) {
         daemon_log("daemon: consumer disconnected\n");
         consumer = NULL;
         /* The deposited fds belong to the consumer that just left; a future producer
@@ -283,7 +317,7 @@ static void drop_client(struct client *c)
         producer_waiting_screen = false;
         producer_waiting_fds = false;
     }
-    client_free(c);
+    retire_client(c);
 }
 
 static void handle_client_data(struct client *c)
@@ -346,68 +380,144 @@ static void handle_client_data(struct client *c)
     }
 }
 
-static void handle_new_connection(int listen_fd)
+static void activate_client(struct client *c, const struct ctrl_msg *hdr)
 {
-    int client_fd = accept(listen_fd, NULL, NULL);
-    if (client_fd < 0)
-        return;
-
-    struct ctrl_msg hdr;
-    int fds[MAX_FDS];
-    int fd_count = 0;
-
-    int n = recv_fds(client_fd, &hdr, sizeof(hdr), fds, MAX_FDS, &fd_count);
-    if (n < (int)sizeof(struct ctrl_msg)) {
-        close(client_fd);
+    if (hdr->size != 0 ||
+        (hdr->type != CTRL_MSG_CONSUMER_HELLO && hdr->type != CTRL_MSG_PRODUCER_HELLO) ||
+        (hdr->type == CTRL_MSG_PRODUCER_HELLO && c->hello_fd_count != 0)) {
+        drop_client(c);
         return;
     }
+    remove_pending_client(c);
 
-    struct client *c = calloc(1, sizeof(*c));
-    if (!c) {
-        close(client_fd);
-        return;
-    }
-    c->ctrl_fd = client_fd;
-
-    if (hdr.type == CTRL_MSG_CONSUMER_HELLO) {
+    if (hdr->type == CTRL_MSG_CONSUMER_HELLO) {
         /* Evict any prior consumer (alive or ghost) and its stale deposit before this
-         * one takes over the role. */
+         * one takes over. */
         if (consumer)
             drop_client(consumer);
-        c->is_consumer = true;
         consumer = c;
 
         clear_deposited_fds();
-        memcpy(deposited_fds, fds, sizeof(int) * fd_count);
-        deposited_fd_count = fd_count;
-        daemon_log("daemon: consumer connected, %d fds\n", fd_count);
+        memcpy(deposited_fds, c->hello_fds, sizeof(int) * c->hello_fd_count);
+        deposited_fd_count = c->hello_fd_count;
+        c->hello_fd_count = 0;
+        daemon_log("daemon: consumer connected, %d fds\n", deposited_fd_count);
 
         if (producer_waiting_fds)
             try_deliver_fds();
-
-    } else if (hdr.type == CTRL_MSG_PRODUCER_HELLO) {
+    } else {
         /* Evict any prior producer (alive or ghost) before this one takes over. */
         if (producer)
             drop_client(producer);
-        c->is_consumer = false;
         producer = c;
         producer_waiting_screen = false;
         producer_waiting_fds = false;
         daemon_log("daemon: producer connected\n");
 
         if (has_screen_info)
-            send_screen_info_msg(client_fd);
+            send_screen_info_msg(c->ctrl_fd);
         else
             producer_waiting_screen = true;
+    }
+}
 
-    } else {
-        close(client_fd);
-        free(c);
-        return;
+static int receive_initial_hello(struct client *c)
+{
+    while (c->hello_len < sizeof(c->hello_buf)) {
+        _Alignas(struct cmsghdr) char control[CMSG_SPACE(sizeof(int) * MAX_FDS)];
+        struct iovec iov = {
+            .iov_base = c->hello_buf + c->hello_len,
+            .iov_len = sizeof(c->hello_buf) - c->hello_len,
+        };
+        struct msghdr msg = {
+            .msg_iov = &iov,
+            .msg_iovlen = 1,
+            .msg_control = control,
+            .msg_controllen = sizeof(control),
+        };
+
+        ssize_t n = recvmsg(c->ctrl_fd, &msg, MSG_DONTWAIT | MSG_CMSG_CLOEXEC);
+        if (n < 0) {
+            if (errno == EINTR)
+                continue;
+            if (errno == EAGAIN || errno == EWOULDBLOCK)
+                return 0;
+            return -1;
+        }
+        if (n == 0)
+            return -1;
+
+        for (struct cmsghdr *cmsg = CMSG_FIRSTHDR(&msg); cmsg;
+             cmsg = CMSG_NXTHDR(&msg, cmsg)) {
+            if (cmsg->cmsg_level != SOL_SOCKET || cmsg->cmsg_type != SCM_RIGHTS)
+                continue;
+            if (cmsg->cmsg_len < CMSG_LEN(0))
+                return -1;
+
+            size_t fd_bytes = cmsg->cmsg_len - CMSG_LEN(0);
+            if (fd_bytes % sizeof(int) != 0)
+                return -1;
+            int fd_count = (int)(fd_bytes / sizeof(int));
+            int *received_fds = (int *)CMSG_DATA(cmsg);
+            if (c->hello_fd_count + fd_count > MAX_FDS) {
+                for (int i = 0; i < fd_count; i++)
+                    close(received_fds[i]);
+                return -1;
+            }
+            memcpy(c->hello_fds + c->hello_fd_count, received_fds, fd_bytes);
+            c->hello_fd_count += fd_count;
+        }
+
+        if (msg.msg_flags & (MSG_CTRUNC | MSG_TRUNC))
+            return -1;
+        c->hello_len += (size_t)n;
     }
 
-    struct epoll_event ev = { .events = EPOLLIN | EPOLLHUP | EPOLLERR, .data.ptr = c };
-    epoll_ctl(epoll_fd, EPOLL_CTL_ADD, client_fd, &ev);
+    return 1;
+}
+
+static void handle_pending_hello(struct client *c)
+{
+    int result = receive_initial_hello(c);
+    if (result < 0) {
+        drop_client(c);
+        return;
+    }
+    if (result == 0)
+        return;
+
+    struct ctrl_msg hdr;
+    memcpy(&hdr, c->hello_buf, sizeof(hdr));
+    activate_client(c, &hdr);
+}
+
+/* A compatible consumer can connect before its render thread sends HELLO.
+ * Register that fd with epoll instead of blocking here, so a delayed consumer
+ * handshake cannot prevent KWin's producer from connecting. */
+static void handle_new_connection(int listen_fd)
+{
+    int client_fd = accept4(listen_fd, NULL, NULL, SOCK_CLOEXEC);
+    if (client_fd < 0)
+        return;
+
+    if (pending_count >= MAX_PENDING_CLIENTS) {
+        close(client_fd);
+        return;
+    }
+    struct client *c = calloc(1, sizeof(*c));
+    if (!c) {
+        close(client_fd);
+        return;
+    }
+    c->ctrl_fd = client_fd;
+    c->pending_hello = true;
+    c->next = pending_clients;
+    pending_clients = c;
+    ++pending_count;
+
+    struct epoll_event ev = { .events = EPOLLIN, .data.ptr = c };
+    if (epoll_ctl(epoll_fd, EPOLL_CTL_ADD, client_fd, &ev) < 0)
+        drop_client(c);
 }
 
 int main(int argc, char **argv)
@@ -446,7 +556,7 @@ int main(int argc, char **argv)
     int status = 1;
     epoll_fd = -1;
 
-    listen_fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    listen_fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
     if (listen_fd < 0) {
         daemon_perror("socket");
         goto cleanup;
@@ -492,25 +602,26 @@ int main(int argc, char **argv)
                 handle_new_connection(listen_fd);
             } else {
                 struct client *c = events[i].data.ptr;
-                /* A client freed earlier in this same batch -- a real disconnect, or
-                 * one evicted by a new connection taking over its role -- leaves a
-                 * stale event behind. Skip anything that is no longer a current role
-                 * so we never touch freed memory. */
-                if (c != consumer && c != producer)
+                if (c->ctrl_fd < 0)
                     continue;
                 if (events[i].events & (EPOLLHUP | EPOLLERR))
                     drop_client(c);
+                else if (c->pending_hello)
+                    handle_pending_hello(c);
                 else
                     handle_client_data(c);
             }
         }
+        free_retired_clients();
     }
 
 cleanup:
     bridge_stop(bridge_pid);
-    clear_deposited_fds();
-    client_free(consumer);
-    client_free(producer);
+    while (pending_clients)
+        drop_client(pending_clients);
+    drop_client(consumer);
+    drop_client(producer);
+    free_retired_clients();
     if (listen_fd >= 0)
         close(listen_fd);
     if (epoll_fd >= 0)
