@@ -486,6 +486,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.keyboardPage(
         }
     }
     item { CustomLayoutSetting(activity, prefs) }
+    item { VirtualKeyboardLayoutSetting(prefs) }
 }
 
 @Composable
@@ -613,6 +614,111 @@ private fun CustomLayoutSetting(activity: SettingsActivity, prefs: SharedPrefere
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 4.dp))
+    }
+}
+
+@Composable
+private fun VirtualKeyboardLayoutSetting(prefs: SharedPreferences) {
+    val size = rememberIntPref(prefs, PcKeyboardSettings.SIZE, PcKeyboardSettings.DEFAULT_SIZE)
+    val opacity = rememberIntPref(prefs, PcKeyboardSettings.OPACITY, PcKeyboardSettings.DEFAULT_OPACITY)
+    val hidden = rememberStringPref(prefs, PcKeyboardSettings.HIDDEN_KEYS, "")
+    val hiddenGroups = hidden.value.split(',').filter { it.isNotBlank() }.toSet()
+    val groups = listOf(
+        "function" to R.string.pc_keyboard_group_function,
+        "nav" to R.string.pc_keyboard_group_navigation,
+        "arrows" to R.string.pc_keyboard_group_arrows,
+    )
+
+    SettingCard {
+        SectionTitle(R.string.section_virtual_keyboard_layout)
+        IntPreferenceSlider(
+            prefs,
+            PcKeyboardSettings.SIZE,
+            size.value.coerceIn(PcKeyboardSettings.MIN_SIZE, PcKeyboardSettings.MAX_SIZE),
+            R.string.pc_keyboard_size,
+            R.string.pc_keyboard_size_hint,
+            PcKeyboardSettings.MIN_SIZE,
+            PcKeyboardSettings.MAX_SIZE,
+        ) { updated ->
+            size.value = updated
+        }
+        IntPreferenceSlider(
+            prefs,
+            PcKeyboardSettings.OPACITY,
+            opacity.value.coerceIn(PcKeyboardSettings.MIN_OPACITY, PcKeyboardSettings.MAX_OPACITY),
+            R.string.pc_keyboard_opacity,
+            R.string.pc_keyboard_opacity_hint,
+            PcKeyboardSettings.MIN_OPACITY,
+            PcKeyboardSettings.MAX_OPACITY,
+            step = 5,
+        ) { updated ->
+            opacity.value = updated
+        }
+        Text(
+            stringResource(R.string.pc_keyboard_hidden_keys),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            stringResource(R.string.pc_keyboard_hidden_keys_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        groups.forEach { (group, label) ->
+            val checked = group in hiddenGroups
+            androidx.compose.material3.ListItem(
+                modifier = Modifier.fillMaxWidth().clickable {
+                    val next = if (checked) hiddenGroups - group else hiddenGroups + group
+                    hidden.value = next.sorted().joinToString(",")
+                    prefs.edit().putString(PcKeyboardSettings.HIDDEN_KEYS, hidden.value).apply()
+                },
+                colors = androidx.compose.material3.ListItemDefaults.colors(
+                    containerColor = Color.Transparent
+                ),
+                headlineContent = { Text(stringResource(label)) },
+                trailingContent = {
+                    Switch(checked = checked, onCheckedChange = { enabled ->
+                        val next = if (enabled) hiddenGroups + group else hiddenGroups - group
+                        hidden.value = next.sorted().joinToString(",")
+                        prefs.edit().putString(PcKeyboardSettings.HIDDEN_KEYS, hidden.value).apply()
+                    })
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun IntPreferenceSlider(
+    prefs: SharedPreferences,
+    key: String,
+    value: Int,
+    label: Int,
+    hint: Int,
+    min: Int,
+    max: Int,
+    step: Int = 1,
+    onValueChange: (Int) -> Unit,
+) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(stringResource(label))
+            Text(stringResource(R.string.pc_keyboard_percent, value),
+                color = MaterialTheme.colorScheme.primary)
+        }
+        Slider(
+            value = value.toFloat(),
+            onValueChange = {
+                val updated = (it / step).roundToInt() * step
+                val clamped = updated.coerceIn(min, max)
+                prefs.edit().putInt(key, clamped).apply()
+                onValueChange(clamped)
+            },
+            valueRange = min.toFloat()..max.toFloat(),
+            steps = ((max - min) / step) - 1,
+        )
+        Text(stringResource(hint), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

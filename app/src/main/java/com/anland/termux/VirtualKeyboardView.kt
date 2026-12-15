@@ -1,6 +1,7 @@
 package com.anland.termux
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,8 +36,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.AbstractComposeView
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -112,6 +116,43 @@ class VirtualKeyboardView(
 
     private val keys = PcKeyboardState(sendKey)
     private val keyboardVisible = mutableStateOf(false)
+    private val preferences = context.getSharedPreferences("anland_settings", Context.MODE_PRIVATE)
+    private val keyboardSize = mutableIntStateOf(
+        preferences.getInt(PcKeyboardSettings.SIZE, PcKeyboardSettings.DEFAULT_SIZE)
+            .coerceIn(PcKeyboardSettings.MIN_SIZE, PcKeyboardSettings.MAX_SIZE)
+    )
+    private val keyboardOpacity = mutableIntStateOf(
+        preferences.getInt(PcKeyboardSettings.OPACITY, PcKeyboardSettings.DEFAULT_OPACITY)
+            .coerceIn(PcKeyboardSettings.MIN_OPACITY, PcKeyboardSettings.MAX_OPACITY)
+    )
+    private val hiddenKeyGroups = mutableStateOf(readHiddenKeyGroups())
+    private val preferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        when (key) {
+            PcKeyboardSettings.SIZE -> keyboardSize.intValue = preferences
+                .getInt(key, PcKeyboardSettings.DEFAULT_SIZE)
+                .coerceIn(PcKeyboardSettings.MIN_SIZE, PcKeyboardSettings.MAX_SIZE)
+            PcKeyboardSettings.OPACITY -> keyboardOpacity.intValue = preferences
+                .getInt(key, PcKeyboardSettings.DEFAULT_OPACITY)
+                .coerceIn(PcKeyboardSettings.MIN_OPACITY, PcKeyboardSettings.MAX_OPACITY)
+            PcKeyboardSettings.HIDDEN_KEYS -> hiddenKeyGroups.value = readHiddenKeyGroups()
+        }
+    }
+
+    private fun readHiddenKeyGroups(): Set<String> = preferences
+        .getString(PcKeyboardSettings.HIDDEN_KEYS, "")
+        .orEmpty().split(',').filter { it in PcKeyboardSettings.hiddenKeyGroups }.toSet()
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        preferences.registerOnSharedPreferenceChangeListener(preferenceListener)
+        keyboardSize.intValue = preferences
+            .getInt(PcKeyboardSettings.SIZE, PcKeyboardSettings.DEFAULT_SIZE)
+            .coerceIn(PcKeyboardSettings.MIN_SIZE, PcKeyboardSettings.MAX_SIZE)
+        keyboardOpacity.intValue = preferences
+            .getInt(PcKeyboardSettings.OPACITY, PcKeyboardSettings.DEFAULT_OPACITY)
+            .coerceIn(PcKeyboardSettings.MIN_OPACITY, PcKeyboardSettings.MAX_OPACITY)
+        hiddenKeyGroups.value = readHiddenKeyGroups()
+    }
 
     init {
         visibility = GONE
@@ -121,7 +162,10 @@ class VirtualKeyboardView(
     @Composable
     override fun Content() {
         if (keyboardVisible.value) {
-            PcKeyboard(keys, onAndroidKeyboard::run, onClose::run)
+            PcKeyboard(
+                keys, onAndroidKeyboard::run, onClose::run,
+                keyboardSize.intValue, keyboardOpacity.intValue, hiddenKeyGroups.value
+            )
         }
     }
 
@@ -137,6 +181,7 @@ class VirtualKeyboardView(
     }
 
     override fun onDetachedFromWindow() {
+        preferences.unregisterOnSharedPreferenceChangeListener(preferenceListener)
         releaseHeldKeys()
         super.onDetachedFromWindow()
     }
@@ -205,16 +250,25 @@ private fun PcKeyboard(
     keys: PcKeyboardState,
     onAndroidKeyboard: () -> Unit,
     onClose: () -> Unit,
+    sizePercent: Int,
+    opacityPercent: Int,
+    hiddenGroups: Set<String>,
 ) {
     val shifted = keys.shifted
     val capsOn = keys.capsOn
     val panelShape = RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp)
+    val hiddenCodes = hiddenGroups.flatMap { PcKeyboardSettings.hiddenKeyGroups[it].orEmpty() }.toSet()
+    val visibleRows = pcKeyRows.map { row -> row.filter { it.code !in hiddenCodes } }
+        .filter { it.isNotEmpty() }
+    val screenHeight = LocalConfiguration.current.screenHeightDp.dp
     BoxWithConstraints(
-        modifier = Modifier.fillMaxWidth().heightIn(max = 290.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(max = screenHeight),
     ) {
-        val rowHeight = ((maxHeight - 52.dp) / pcKeyRows.size).coerceIn(12.dp, 39.dp)
+        val rowHeight = ((maxHeight * (sizePercent / 100f) - 52.dp) / visibleRows.size)
+            .coerceIn(20.dp, 56.dp)
         Column(
             modifier = Modifier.fillMaxWidth()
+                .graphicsLayer { alpha = opacityPercent / 100f }
                 .background(Color(0xE6101418), panelShape)
                 .border(1.dp, Color(0x44FFFFFF), panelShape)
                 .padding(horizontal = 8.dp, vertical = 5.dp),
@@ -235,7 +289,7 @@ private fun PcKeyboard(
                 Spacer(Modifier.width(8.dp))
                 KeyboardHeaderButton(stringResource(R.string.pc_keyboard_hide), onClose)
             }
-            pcKeyRows.forEach { row ->
+            visibleRows.forEach { row ->
                 Row(
                     modifier = Modifier.fillMaxWidth().height(rowHeight),
                     horizontalArrangement = Arrangement.spacedBy(3.dp),

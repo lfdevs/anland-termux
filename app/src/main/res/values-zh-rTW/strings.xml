@@ -7,6 +7,7 @@
     <string name="section_soft_keyboard">軟鍵盤按鍵</string>
     <string name="section_extra_keys">擴充按鍵列</string>
     <string name="section_custom_layout">自訂擴充按鍵配置</string>
+    <string name="section_virtual_keyboard_layout">虛擬鍵盤配置</string>
     <string name="section_touchpad">觸控板設定</string>
     <string name="section_connection">連線</string>
     <string name="section_display">顯示</string>
@@ -378,4 +379,14 @@
     <string name="pc_keyboard_title">虛擬鍵盤</string>
     <string name="pc_keyboard_android">軟鍵盤</string>
     <string name="pc_keyboard_hide">隱藏</string>
+    <string name="pc_keyboard_size">螢幕佔比</string>
+    <string name="pc_keyboard_size_hint">虛擬鍵盤（含標題列）佔螢幕的比例。</string>
+    <string name="pc_keyboard_opacity">不透明度</string>
+    <string name="pc_keyboard_opacity_hint">調低不透明度即可看見鍵盤後方的桌面。</string>
+    <string name="pc_keyboard_hidden_keys">隱藏按鍵</string>
+    <string name="pc_keyboard_hidden_keys_hint">選擇較少使用的按鍵群組，將其從虛擬鍵盤隱藏。</string>
+    <string name="pc_keyboard_group_function">Esc 與功能鍵列</string>
+    <string name="pc_keyboard_group_navigation">Ins / Del / Home / End / PgUp / PgDn</string>
+    <string name="pc_keyboard_group_arrows">方向鍵</string>
+    <string name="pc_keyboard_percent">%1$d%%</string>
 </resources>
