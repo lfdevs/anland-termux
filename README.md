@@ -47,3 +47,4 @@ See [Anland: Termux Developer Documentation](docs/developer-guide.md)
 * [**Anland**](https://github.com/SuperTurtleDev/anland/tree/legacy): Introduced a new solution for running Linux Wayland applications on Android and is this project's upstream.
 * [**Termux:X11**](https://github.com/termux/termux-x11): Inspired the Unix socket communication between Android apps and provided a reference for implementing enhancements such as the toolbar.
 * [**PRoot-Distro**](https://github.com/termux/proot-distro): Enables Docker-packaged container images to run on Android.
+* [**DroidDeck**](https://github.com/Droid-Deck/DroidDeck): Reference implementation for features such as the virtual keyboard.

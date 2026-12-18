@@ -4,9 +4,10 @@
 
     <!-- Titles / section headers -->
     <string name="settings_title">設定</string>
-    <string name="section_virtual_keyboard">虛擬鍵盤按鍵</string>
+    <string name="section_soft_keyboard">軟鍵盤按鍵</string>
     <string name="section_extra_keys">擴充按鍵列</string>
     <string name="section_custom_layout">自訂擴充按鍵配置</string>
+    <string name="section_virtual_keyboard_layout">虛擬鍵盤配置</string>
     <string name="section_touchpad">觸控板設定</string>
     <string name="section_connection">連線</string>
     <string name="section_display">顯示</string>
@@ -120,6 +121,7 @@
     <string name="user_action_media_keys">媒體按鍵</string>
     <string name="user_response_no_action">無操作</string>
     <string name="user_response_toggle_soft_keyboard">切換軟鍵盤</string>
+    <string name="user_response_toggle_virtual_keyboard">切換虛擬鍵盤</string>
     <string name="user_response_toggle_additional_key_bar">切換擴充按鍵列</string>
     <string name="user_response_toggle_floating_hud">循環切換浮動 HUD 配置</string>
     <string name="user_response_open_preferences">開啟設定</string>
@@ -372,4 +374,23 @@
     <string name='hud_controls_switch'>顯示浮動 HUD 控制項</string>
     <string name='hud_controls_hint'>顯示可編輯的觸控板、方向鍵、搖桿與快速鍵控制項。</string>
     <string name='hud_edit_layout'>編輯浮動控制項配置</string>
+
+    <!-- PC keyboard UI labels -->
+    <string name="pc_keyboard_title">虛擬鍵盤</string>
+    <string name="pc_keyboard_android">軟鍵盤</string>
+    <string name="pc_keyboard_hide">隱藏</string>
+    <string name="pc_keyboard_size">螢幕佔比</string>
+    <string name="pc_keyboard_size_hint">虛擬鍵盤（含標題列）佔螢幕的比例。</string>
+    <string name="pc_keyboard_opacity">不透明度</string>
+    <string name="pc_keyboard_opacity_hint">調低不透明度即可看見鍵盤後方的桌面。</string>
+    <string name="pc_keyboard_hidden_keys">隱藏按鍵</string>
+    <string name="pc_keyboard_hidden_keys_hint">選擇較少使用的按鍵群組，將其從虛擬鍵盤隱藏。</string>
+    <string name="pc_keyboard_split">分離式鍵盤</string>
+    <string name="pc_keyboard_split_hint">僅在橫向螢幕時將按鍵分列。</string>
+    <string name="pc_keyboard_split_gap">分離式鍵盤空白佔比</string>
+    <string name="pc_keyboard_split_gap_hint">空白鍵會跨越中間空白區域。預設值：45%。</string>
+    <string name="pc_keyboard_group_function">Esc 與功能鍵列</string>
+    <string name="pc_keyboard_group_navigation">Ins / Del / Home / End / PgUp / PgDn</string>
+    <string name="pc_keyboard_group_arrows">方向鍵</string>
+    <string name="pc_keyboard_percent">%1$d%%</string>
 </resources>

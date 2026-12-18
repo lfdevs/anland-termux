@@ -38,12 +38,14 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -90,6 +92,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -486,6 +489,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.keyboardPage(
         }
     }
     item { CustomLayoutSetting(activity, prefs) }
+    item { VirtualKeyboardLayoutSetting(prefs) }
 }
 
 @Composable
@@ -532,7 +536,7 @@ private fun KeyBindingSetting(activity: SettingsActivity, prefs: SharedPreferenc
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    stringResource(R.string.section_virtual_keyboard),
+                    stringResource(R.string.section_soft_keyboard),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -613,6 +617,167 @@ private fun CustomLayoutSetting(activity: SettingsActivity, prefs: SharedPrefere
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 4.dp))
+    }
+}
+
+@Composable
+private fun VirtualKeyboardLayoutSetting(prefs: SharedPreferences) {
+    val size = rememberIntPref(prefs, PcKeyboardSettings.SIZE, PcKeyboardSettings.DEFAULT_SIZE)
+    val opacity = rememberIntPref(prefs, PcKeyboardSettings.OPACITY, PcKeyboardSettings.DEFAULT_OPACITY)
+    val hidden = rememberStringPref(prefs, PcKeyboardSettings.HIDDEN_KEYS, "")
+    val splitEnabled = rememberBooleanPref(prefs, PcKeyboardSettings.SPLIT_ENABLED, PcKeyboardSettings.DEFAULT_SPLIT_ENABLED)
+    val splitGap = rememberIntPref(prefs, PcKeyboardSettings.SPLIT_GAP, PcKeyboardSettings.DEFAULT_SPLIT_GAP)
+    val hiddenGroups = hidden.value.split(',').filter { it.isNotBlank() }.toSet()
+    var showHiddenKeysDialog by rememberSaveable { mutableStateOf(false) }
+    val groups = listOf(
+        "function" to R.string.pc_keyboard_group_function,
+        "nav" to R.string.pc_keyboard_group_navigation,
+        "arrows" to R.string.pc_keyboard_group_arrows,
+    )
+
+    SettingCard {
+        SectionTitle(R.string.section_virtual_keyboard_layout)
+        IntPreferenceSlider(
+            prefs,
+            PcKeyboardSettings.SIZE,
+            size.value.coerceIn(PcKeyboardSettings.MIN_SIZE, PcKeyboardSettings.MAX_SIZE),
+            R.string.pc_keyboard_size,
+            R.string.pc_keyboard_size_hint,
+            PcKeyboardSettings.MIN_SIZE,
+            PcKeyboardSettings.MAX_SIZE,
+        ) { updated ->
+            size.value = updated
+        }
+        IntPreferenceSlider(
+            prefs,
+            PcKeyboardSettings.OPACITY,
+            opacity.value.coerceIn(PcKeyboardSettings.MIN_OPACITY, PcKeyboardSettings.MAX_OPACITY),
+            R.string.pc_keyboard_opacity,
+            R.string.pc_keyboard_opacity_hint,
+            PcKeyboardSettings.MIN_OPACITY,
+            PcKeyboardSettings.MAX_OPACITY,
+            step = 5,
+        ) { updated ->
+            opacity.value = updated
+        }
+        Column(
+            modifier = Modifier.fillMaxWidth()
+                .heightIn(min = 72.dp)
+                .clickable { showHiddenKeysDialog = true }
+                .padding(vertical = 8.dp),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(stringResource(R.string.pc_keyboard_hidden_keys))
+            Text(
+                stringResource(R.string.pc_keyboard_hidden_keys_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth()
+                .heightIn(min = 72.dp)
+                .toggleable(value = splitEnabled.value, role = Role.Switch) { enabled ->
+                    splitEnabled.value = enabled
+                    prefs.edit().putBoolean(PcKeyboardSettings.SPLIT_ENABLED, enabled).apply()
+                }
+                .padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.pc_keyboard_split))
+                Text(
+                    stringResource(R.string.pc_keyboard_split_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(checked = splitEnabled.value, onCheckedChange = null)
+        }
+        IntPreferenceSlider(
+            prefs,
+            PcKeyboardSettings.SPLIT_GAP,
+            splitGap.value.coerceIn(PcKeyboardSettings.MIN_SPLIT_GAP, PcKeyboardSettings.MAX_SPLIT_GAP),
+            R.string.pc_keyboard_split_gap,
+            R.string.pc_keyboard_split_gap_hint,
+            PcKeyboardSettings.MIN_SPLIT_GAP,
+            PcKeyboardSettings.MAX_SPLIT_GAP,
+            step = 5,
+        ) { updated ->
+            splitGap.value = updated
+        }
+    }
+
+    if (showHiddenKeysDialog) {
+        AlertDialog(
+            onDismissRequest = { showHiddenKeysDialog = false },
+            title = { Text(stringResource(R.string.pc_keyboard_hidden_keys)) },
+            text = {
+                Column {
+                    groups.forEach { (group, label) ->
+                        val checked = group in hiddenGroups
+                        ListItem(
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                val next = if (checked) hiddenGroups - group else hiddenGroups + group
+                                hidden.value = next.sorted().joinToString(",")
+                                prefs.edit().putString(PcKeyboardSettings.HIDDEN_KEYS, hidden.value).apply()
+                            },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            headlineContent = { Text(stringResource(label)) },
+                            trailingContent = {
+                                Switch(checked = checked, onCheckedChange = { enabled ->
+                                    val next = if (enabled) hiddenGroups + group else hiddenGroups - group
+                                    hidden.value = next.sorted().joinToString(",")
+                                    prefs.edit().putString(PcKeyboardSettings.HIDDEN_KEYS, hidden.value).apply()
+                                })
+                            }
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showHiddenKeysDialog = false }) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun IntPreferenceSlider(
+    prefs: SharedPreferences,
+    key: String,
+    value: Int,
+    label: Int,
+    hint: Int,
+    min: Int,
+    max: Int,
+    step: Int = 1,
+    enabled: Boolean = true,
+    onValueChange: (Int) -> Unit,
+) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(stringResource(label))
+            Text(stringResource(R.string.pc_keyboard_percent, value),
+                color = MaterialTheme.colorScheme.primary)
+        }
+        Slider(
+            value = value.toFloat(),
+            onValueChange = {
+                val updated = (it / step).roundToInt() * step
+                val clamped = updated.coerceIn(min, max)
+                prefs.edit().putInt(key, clamped).apply()
+                onValueChange(clamped)
+            },
+            valueRange = min.toFloat()..max.toFloat(),
+            steps = ((max - min) / step) - 1,
+            enabled = enabled,
+        )
+        Text(stringResource(hint), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -995,6 +1160,7 @@ private fun UserActionSetting(prefs: SharedPreferences, action: String, title: I
 
 private fun responseLabelResource(response: String): Int = when (response) {
     UserActions.TOGGLE_SOFT_KEYBOARD -> R.string.user_response_toggle_soft_keyboard
+    UserActions.TOGGLE_VIRTUAL_KEYBOARD -> R.string.user_response_toggle_virtual_keyboard
     UserActions.TOGGLE_ADDITIONAL_KEY_BAR -> R.string.user_response_toggle_additional_key_bar
     UserActions.TOGGLE_FLOATING_HUD -> R.string.user_response_toggle_floating_hud
     UserActions.OPEN_PREFERENCES -> R.string.user_response_open_preferences

@@ -4,9 +4,10 @@
 
     <!-- Titles / section headers -->
     <string name="settings_title">Settings</string>
-    <string name="section_virtual_keyboard">Virtual Keyboard Key</string>
+    <string name="section_soft_keyboard">Soft Keyboard Key</string>
     <string name="section_extra_keys">Extra Keys Bar</string>
     <string name="section_custom_layout">Custom Extra Keys Layout</string>
+    <string name="section_virtual_keyboard_layout">Virtual Keyboard Layout</string>
     <string name="section_touchpad">Touchpad Settings</string>
     <string name="section_connection">Connection</string>
     <string name="section_display">Display</string>
@@ -120,6 +121,7 @@
     <string name="user_action_media_keys">Media keys</string>
     <string name="user_response_no_action">No action</string>
     <string name="user_response_toggle_soft_keyboard">Toggle soft keyboard</string>
+    <string name="user_response_toggle_virtual_keyboard">Toggle virtual keyboard</string>
     <string name="user_response_toggle_additional_key_bar">Toggle additional key bar</string>
     <string name="user_response_toggle_floating_hud">Cycle floating HUD layouts</string>
     <string name="user_response_open_preferences">Open preferences</string>
@@ -372,4 +374,23 @@
     <string name='hud_controls_switch'>Show floating HUD controls</string>
     <string name='hud_controls_hint'>Show editable touchpad, D-pad, stick and shortcut controls.</string>
     <string name='hud_edit_layout'>Edit floating control layout</string>
+
+    <!-- PC keyboard UI labels -->
+    <string name="pc_keyboard_title">Virtual keyboard</string>
+    <string name="pc_keyboard_android">Soft keyboard</string>
+    <string name="pc_keyboard_hide">Hide</string>
+    <string name="pc_keyboard_size">Screen ratio</string>
+    <string name="pc_keyboard_size_hint">Share of the screen occupied by the keyboard, including its header.</string>
+    <string name="pc_keyboard_opacity">Opacity</string>
+    <string name="pc_keyboard_opacity_hint">Lower the opacity to see the desktop behind the keyboard.</string>
+    <string name="pc_keyboard_hidden_keys">Hidden keys</string>
+    <string name="pc_keyboard_hidden_keys_hint">Select rarely used keys or groups to hide from the keyboard.</string>
+    <string name="pc_keyboard_split">Split keyboard</string>
+    <string name="pc_keyboard_split_hint">Separate the keys in landscape orientation.</string>
+    <string name="pc_keyboard_split_gap">Split keyboard gap</string>
+    <string name="pc_keyboard_split_gap_hint">The Space bar spans the center gap. Default: 45%.</string>
+    <string name="pc_keyboard_group_function">Esc and function row</string>
+    <string name="pc_keyboard_group_navigation">Ins / Del / Home / End / PgUp / PgDn</string>
+    <string name="pc_keyboard_group_arrows">Arrow keys</string>
+    <string name="pc_keyboard_percent">%1$d%%</string>
 </resources>
