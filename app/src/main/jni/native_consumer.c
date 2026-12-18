@@ -123,7 +123,20 @@ static int collect_dmabufs(struct consumer_state *s)
             continue;
         }
 
-        int fd = anb->handle->data[0];   /* first fd backs the dma-buf */
+        int fd = -1;
+        for (int fi = 0; fi < anb->handle->numFds; fi++) {
+            char lp[64], link[128] = "";
+            snprintf(lp, sizeof lp, "/proc/self/fd/%d", anb->handle->data[fi]);
+            ssize_t ln = readlink(lp, link, sizeof link - 1);
+            if (ln > 0) link[ln] = 0;
+            /* Some SoCs put gralloc metadata first; pick the real dma-buf. */
+            if (strstr(link, "dmabuf") || strstr(link, "dma-buf")) {
+                fd = anb->handle->data[fi];
+                break;
+            }
+        }
+        if (fd < 0)
+            fd = anb->handle->data[0];
         int stride = anb->stride, width = anb->width, height = anb->height;
 
         /* deduplicate by ANativeWindowBuffer pointer (stable per queue slot) */
