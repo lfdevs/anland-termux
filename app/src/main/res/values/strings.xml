@@ -385,6 +385,10 @@
     <string name="pc_keyboard_opacity_hint">Lower the opacity to see the desktop behind the keyboard.</string>
     <string name="pc_keyboard_hidden_keys">Hidden keys</string>
     <string name="pc_keyboard_hidden_keys_hint">Select rarely used keys or groups to hide from the keyboard.</string>
+    <string name="pc_keyboard_split">Split keyboard</string>
+    <string name="pc_keyboard_split_hint">Separate the keys in landscape orientation.</string>
+    <string name="pc_keyboard_split_gap">Split keyboard gap</string>
+    <string name="pc_keyboard_split_gap_hint">The Space bar spans the center gap. Default: 45%.</string>
     <string name="pc_keyboard_group_function">Esc and function row</string>
     <string name="pc_keyboard_group_navigation">Ins / Del / Home / End / PgUp / PgDn</string>
     <string name="pc_keyboard_group_arrows">Arrow keys</string>

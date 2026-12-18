@@ -385,6 +385,10 @@
     <string name="pc_keyboard_opacity_hint">调低不透明度即可看见键盘后方的桌面。</string>
     <string name="pc_keyboard_hidden_keys">隐藏按键</string>
     <string name="pc_keyboard_hidden_keys_hint">选择不常用的按键组，将其从虚拟键盘中隐藏。</string>
+    <string name="pc_keyboard_split">分离式键盘</string>
+    <string name="pc_keyboard_split_hint">仅在横屏状态下将按键分列。</string>
+    <string name="pc_keyboard_split_gap">分离式键盘空白占比</string>
+    <string name="pc_keyboard_split_gap_hint">空格键会跨越中间空白区域。默认值：45%。</string>
     <string name="pc_keyboard_group_function">Esc 和功能键行</string>
     <string name="pc_keyboard_group_navigation">Ins / Del / Home / End / PgUp / PgDn</string>
     <string name="pc_keyboard_group_arrows">方向键</string>

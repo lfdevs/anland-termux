@@ -2,6 +2,7 @@ package com.anland.termux
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.content.res.Configuration
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -45,9 +47,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -96,11 +100,12 @@ private val pcKeyRows = listOf(
     ),
     listOf(
         PcKey("Ctrl", 29, 1.5f), PcKey("Super", 125, 1.25f), PcKey("Alt", 56, 1.25f),
-        PcKey("Space", 57, 6.25f), PcKey("AltGr", 100, 1.25f), PcKey("Ctrl", 97, 1.25f),
+        PcKey("Space", SPACE_KEY_CODE, 6.25f), PcKey("AltGr", 100, 1.25f), PcKey("Ctrl", 97, 1.25f),
         PcKey("←", 105), PcKey("↓", 108), PcKey("→", 106),
     ),
 )
 
+private const val SPACE_KEY_CODE = 57
 private val pcModifiers = setOf(42, 54, 29, 97, 56, 100, 125)
 private enum class ModifierState { ONCE, LOCKED }
 
@@ -126,6 +131,8 @@ class VirtualKeyboardView(
             .coerceIn(PcKeyboardSettings.MIN_OPACITY, PcKeyboardSettings.MAX_OPACITY)
     )
     private val hiddenKeyGroups = mutableStateOf(readHiddenKeyGroups())
+    private val splitEnabled = mutableStateOf(readSplitEnabled())
+    private val splitGap = mutableIntStateOf(readSplitGap())
     private val preferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         when (key) {
             PcKeyboardSettings.SIZE -> keyboardSize.intValue = preferences
@@ -135,6 +142,9 @@ class VirtualKeyboardView(
                 .getInt(key, PcKeyboardSettings.DEFAULT_OPACITY)
                 .coerceIn(PcKeyboardSettings.MIN_OPACITY, PcKeyboardSettings.MAX_OPACITY)
             PcKeyboardSettings.HIDDEN_KEYS -> hiddenKeyGroups.value = readHiddenKeyGroups()
+            PcKeyboardSettings.SPLIT_ENABLED -> splitEnabled.value = readSplitEnabled()
+            PcKeyboardSettings.SPLIT_GAP -> splitGap.intValue = readSplitGap()
+            null -> reloadPreferences()
         }
     }
 
@@ -142,9 +152,20 @@ class VirtualKeyboardView(
         .getString(PcKeyboardSettings.HIDDEN_KEYS, "")
         .orEmpty().split(',').filter { it in PcKeyboardSettings.hiddenKeyGroups }.toSet()
 
+    private fun readSplitEnabled(): Boolean = preferences
+        .getBoolean(PcKeyboardSettings.SPLIT_ENABLED, PcKeyboardSettings.DEFAULT_SPLIT_ENABLED)
+
+    private fun readSplitGap(): Int = preferences
+        .getInt(PcKeyboardSettings.SPLIT_GAP, PcKeyboardSettings.DEFAULT_SPLIT_GAP)
+        .coerceIn(PcKeyboardSettings.MIN_SPLIT_GAP, PcKeyboardSettings.MAX_SPLIT_GAP)
+
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         preferences.registerOnSharedPreferenceChangeListener(preferenceListener)
+        reloadPreferences()
+    }
+
+    private fun reloadPreferences() {
         keyboardSize.intValue = preferences
             .getInt(PcKeyboardSettings.SIZE, PcKeyboardSettings.DEFAULT_SIZE)
             .coerceIn(PcKeyboardSettings.MIN_SIZE, PcKeyboardSettings.MAX_SIZE)
@@ -152,6 +173,8 @@ class VirtualKeyboardView(
             .getInt(PcKeyboardSettings.OPACITY, PcKeyboardSettings.DEFAULT_OPACITY)
             .coerceIn(PcKeyboardSettings.MIN_OPACITY, PcKeyboardSettings.MAX_OPACITY)
         hiddenKeyGroups.value = readHiddenKeyGroups()
+        splitEnabled.value = readSplitEnabled()
+        splitGap.intValue = readSplitGap()
     }
 
     init {
@@ -164,7 +187,9 @@ class VirtualKeyboardView(
         if (keyboardVisible.value) {
             PcKeyboard(
                 keys, onAndroidKeyboard::run, onClose::run,
-                keyboardSize.intValue, keyboardOpacity.intValue, hiddenKeyGroups.value
+                { preferences.edit().putBoolean(PcKeyboardSettings.SPLIT_ENABLED, !splitEnabled.value).apply() },
+                keyboardSize.intValue, keyboardOpacity.intValue, hiddenKeyGroups.value,
+                splitEnabled.value, splitGap.intValue,
             )
         }
     }
@@ -250,28 +275,39 @@ private fun PcKeyboard(
     keys: PcKeyboardState,
     onAndroidKeyboard: () -> Unit,
     onClose: () -> Unit,
+    onToggleSplitKeyboard: () -> Unit,
     sizePercent: Int,
     opacityPercent: Int,
     hiddenGroups: Set<String>,
+    splitEnabled: Boolean,
+    splitGapPercent: Int,
 ) {
-    val shifted = keys.shifted
-    val capsOn = keys.capsOn
     val panelShape = RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp)
     val hiddenCodes = hiddenGroups.flatMap { PcKeyboardSettings.hiddenKeyGroups[it].orEmpty() }.toSet()
     val visibleRows = pcKeyRows.map { row -> row.filter { it.code !in hiddenCodes } }
         .filter { it.isNotEmpty() }
-    val screenHeight = LocalConfiguration.current.screenHeightDp.dp
+    val configuration = LocalConfiguration.current
+    val screenHeight = configuration.screenHeightDp.dp
+    val splitFraction = if (splitEnabled && configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+        splitGapPercent / 100f
+    } else {
+        0f
+    }
+    val horizontalPadding = 8.dp
+    val keySpacing = Arrangement.spacedBy(3.dp)
     BoxWithConstraints(
         modifier = Modifier.fillMaxWidth().heightIn(max = screenHeight),
     ) {
         val rowHeight = ((maxHeight * (sizePercent / 100f) - 52.dp) / visibleRows.size)
             .coerceIn(20.dp, 56.dp)
+        val rowWidth = (maxWidth - horizontalPadding * 2).coerceAtLeast(0.dp)
+        val gapWidth = rowWidth * splitFraction
         Column(
             modifier = Modifier.fillMaxWidth()
                 .graphicsLayer { alpha = opacityPercent / 100f }
                 .background(Color(0xE6101418), panelShape)
                 .border(1.dp, Color(0x44FFFFFF), panelShape)
-                .padding(horizontal = 8.dp, vertical = 5.dp),
+                .padding(horizontal = horizontalPadding, vertical = 5.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             Row(
@@ -285,34 +321,98 @@ private fun PcKeyboard(
                     color = Color(0xFFCCD3DA),
                 )
                 Spacer(Modifier.weight(1f))
+                if (configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+                    KeyboardHeaderButton(
+                        stringResource(R.string.pc_keyboard_split),
+                        onToggleSplitKeyboard,
+                        selected = splitEnabled,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                }
                 KeyboardHeaderButton(stringResource(R.string.pc_keyboard_android), onAndroidKeyboard)
                 Spacer(Modifier.width(8.dp))
                 KeyboardHeaderButton(stringResource(R.string.pc_keyboard_hide), onClose)
             }
             visibleRows.forEach { row ->
-                Row(
-                    modifier = Modifier.fillMaxWidth().height(rowHeight),
-                    horizontalArrangement = Arrangement.spacedBy(3.dp),
-                ) {
-                    row.forEach { key ->
-                        val modifierState = keys.modifiers[key.code]
-                        val isLit = modifierState != null || (key.code == 58 && capsOn)
-                        val label = when {
-                            shifted && key.shifted != null -> key.shifted
-                            key.label.length == 1 && key.label[0].isLetter() && (shifted xor capsOn) -> key.label.uppercase()
-                            else -> key.label
+                val rowModifier = Modifier.fillMaxWidth().height(rowHeight)
+                val hasSpace = row.any { it.code == SPACE_KEY_CODE }
+                if (splitFraction > 0f && !hasSpace && row.size > 1) {
+                    val splitIndex = pcKeyRowSplitIndex(row, rowWidth)
+                    Row(rowModifier) {
+                        Row(Modifier.weight(1f).fillMaxHeight(), horizontalArrangement = keySpacing) {
+                            KeyboardRowKeys(row.take(splitIndex), keys)
                         }
-                        KeyboardKey(
-                            label = label,
-                            weight = key.weight,
-                            lit = isLit,
-                            locked = modifierState == ModifierState.LOCKED,
-                            onDown = { keys.press(key.code) },
-                            onUp = { keys.release(key.code) },
-                        )
+                        Spacer(Modifier.width(gapWidth))
+                        Row(Modifier.weight(1f).fillMaxHeight(), horizontalArrangement = keySpacing) {
+                            KeyboardRowKeys(row.drop(splitIndex), keys)
+                        }
+                    }
+                } else if (hasSpace && splitFraction > 0f) {
+                    val spaceIndex = row.indexOfFirst { it.code == SPACE_KEY_CODE }
+                    val sideKeys = row.filterIndexed { index, _ -> index != spaceIndex }
+                    val leftKeys = row.take(spaceIndex)
+                    val rightKeys = row.drop(spaceIndex + 1)
+                    val spaceKeyWeight = 2f * (splitFraction + 0.15f) / (1f - splitFraction - 0.15f)
+                    Row(rowModifier, horizontalArrangement = keySpacing) {
+                        Row(Modifier.weight(1f).fillMaxHeight(), horizontalArrangement = keySpacing) {
+                            KeyboardRowKeys(leftKeys, keys)
+                        }
+                        KeyboardRowKeys(listOf(row[spaceIndex]), keys, spaceKeyWeight)
+                        Row(Modifier.weight(1f).fillMaxHeight(), horizontalArrangement = keySpacing) {
+                            KeyboardRowKeys(rightKeys, keys)
+                        }
+                    }
+                } else {
+                    Row(rowModifier, horizontalArrangement = keySpacing) {
+                        KeyboardRowKeys(row, keys)
                     }
                 }
             }
+        }
+    }
+}
+
+/** Assigns a key crossed by the midline to the side containing most of its width. */
+private fun pcKeyRowSplitIndex(keys: List<PcKey>, rowWidth: Dp): Int {
+    val spacing = 3.dp
+    val totalWeight = keys.sumOf { it.weight.toDouble() }.toFloat()
+    val weightedWidth = (rowWidth - spacing * (keys.size - 1)).coerceAtLeast(0.dp)
+    val midpoint = rowWidth / 2
+    var position = 0.dp
+
+    keys.forEachIndexed { index, key ->
+        val keyWidth = weightedWidth * (key.weight / totalWeight)
+        // An exact tie goes left, keeping the key intact on one side.
+        if (position + keyWidth / 2 > midpoint) return index
+        position += keyWidth + spacing
+    }
+    return keys.size
+}
+
+@Composable
+private fun RowScope.KeyboardRowKeys(
+    row: List<PcKey>,
+    keys: PcKeyboardState,
+    spaceWeight: Float? = null,
+) {
+    val shifted = keys.shifted
+    val capsOn = keys.capsOn
+    row.forEach { pcKey ->
+        key(pcKey.code) {
+            val modifierState = keys.modifiers[pcKey.code]
+            val label = when {
+                shifted && pcKey.shifted != null -> pcKey.shifted
+                pcKey.label.length == 1 && pcKey.label[0].isLetter() && (shifted xor capsOn) -> pcKey.label.uppercase()
+                else -> pcKey.label
+            }
+            KeyboardKey(
+                label = label,
+                weight = if (pcKey.code == SPACE_KEY_CODE) spaceWeight ?: pcKey.weight else pcKey.weight,
+                lit = modifierState != null || (pcKey.code == 58 && capsOn),
+                locked = modifierState == ModifierState.LOCKED,
+                onDown = { keys.press(pcKey.code) },
+                onUp = { keys.release(pcKey.code) },
+            )
         }
     }
 }
@@ -383,11 +483,15 @@ private fun RowScope.KeyboardKey(
 }
 
 @Composable
-private fun KeyboardHeaderButton(label: String, onClick: () -> Unit) {
+private fun KeyboardHeaderButton(label: String, onClick: () -> Unit, selected: Boolean? = null) {
     Box(
         modifier = Modifier.fillMaxHeight()
-            .background(Color(0x1FFFFFFF), RoundedCornerShape(7.dp))
+            .background(
+                if (selected == true) Color(0x446FA8FF) else Color(0x1FFFFFFF),
+                RoundedCornerShape(7.dp),
+            )
             .clickable(role = Role.Button, onClick = onClick)
+            .semantics { selected?.let { this.selected = it } }
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,
     ) {

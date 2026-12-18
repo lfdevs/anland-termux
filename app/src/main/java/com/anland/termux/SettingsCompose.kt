@@ -45,6 +45,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -91,6 +92,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -623,6 +625,8 @@ private fun VirtualKeyboardLayoutSetting(prefs: SharedPreferences) {
     val size = rememberIntPref(prefs, PcKeyboardSettings.SIZE, PcKeyboardSettings.DEFAULT_SIZE)
     val opacity = rememberIntPref(prefs, PcKeyboardSettings.OPACITY, PcKeyboardSettings.DEFAULT_OPACITY)
     val hidden = rememberStringPref(prefs, PcKeyboardSettings.HIDDEN_KEYS, "")
+    val splitEnabled = rememberBooleanPref(prefs, PcKeyboardSettings.SPLIT_ENABLED, PcKeyboardSettings.DEFAULT_SPLIT_ENABLED)
+    val splitGap = rememberIntPref(prefs, PcKeyboardSettings.SPLIT_GAP, PcKeyboardSettings.DEFAULT_SPLIT_GAP)
     val hiddenGroups = hidden.value.split(',').filter { it.isNotBlank() }.toSet()
     var showHiddenKeysDialog by rememberSaveable { mutableStateOf(false) }
     val groups = listOf(
@@ -666,9 +670,42 @@ private fun VirtualKeyboardLayoutSetting(prefs: SharedPreferences) {
             Text(stringResource(R.string.pc_keyboard_hidden_keys))
             Text(
                 stringResource(R.string.pc_keyboard_hidden_keys_hint),
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth()
+                .heightIn(min = 72.dp)
+                .toggleable(value = splitEnabled.value, role = Role.Switch) { enabled ->
+                    splitEnabled.value = enabled
+                    prefs.edit().putBoolean(PcKeyboardSettings.SPLIT_ENABLED, enabled).apply()
+                }
+                .padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.pc_keyboard_split))
+                Text(
+                    stringResource(R.string.pc_keyboard_split_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(checked = splitEnabled.value, onCheckedChange = null)
+        }
+        IntPreferenceSlider(
+            prefs,
+            PcKeyboardSettings.SPLIT_GAP,
+            splitGap.value.coerceIn(PcKeyboardSettings.MIN_SPLIT_GAP, PcKeyboardSettings.MAX_SPLIT_GAP),
+            R.string.pc_keyboard_split_gap,
+            R.string.pc_keyboard_split_gap_hint,
+            PcKeyboardSettings.MIN_SPLIT_GAP,
+            PcKeyboardSettings.MAX_SPLIT_GAP,
+            step = 5,
+        ) { updated ->
+            splitGap.value = updated
         }
     }
 
@@ -718,6 +755,7 @@ private fun IntPreferenceSlider(
     min: Int,
     max: Int,
     step: Int = 1,
+    enabled: Boolean = true,
     onValueChange: (Int) -> Unit,
 ) {
     Column(Modifier.fillMaxWidth()) {
@@ -736,6 +774,7 @@ private fun IntPreferenceSlider(
             },
             valueRange = min.toFloat()..max.toFloat(),
             steps = ((max - min) / step) - 1,
+            enabled = enabled,
         )
         Text(stringResource(hint), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)

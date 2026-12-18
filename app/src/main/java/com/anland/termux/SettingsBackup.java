@@ -164,7 +164,8 @@ final class SettingsBackup {
         Map<String, String> types = new HashMap<>();
         for (String key : new String[]{"bound_keycode", "custom_width", "custom_height",
                 "speaker_latency_ms", "mic_latency_ms", "captured_pointer_speed_factor",
-                "hud_layout_slot", PcKeyboardSettings.SIZE, PcKeyboardSettings.OPACITY})
+                "hud_layout_slot", PcKeyboardSettings.SIZE, PcKeyboardSettings.OPACITY,
+                PcKeyboardSettings.SPLIT_GAP})
             types.put(key, "int");
         for (String key : new String[]{"mouse_speed", "scroll_speed", "touchpad_scroll_threshold",
                 "touchpad_move_threshold", "touchpad_gesture_scale",
@@ -180,7 +181,7 @@ final class SettingsBackup {
                 "accessibility_key_intercept", "extra_keys_bar", "auto_show_extra_keys",
                 "keyboard_floating", "settings_notification", "pip_mode", "touchpad_mode",
                 "pointer_capture", "scroll_reverse", "back_opens_extra_keys",
-                "use_hud_overlay", "hud_hidden_mode"}) types.put(key, "boolean");
+                "use_hud_overlay", "hud_hidden_mode", PcKeyboardSettings.SPLIT_ENABLED}) types.put(key, "boolean");
         return types;
     }
 }
