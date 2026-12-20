@@ -319,11 +319,6 @@ start_audio_services() {
 }
 
 start_termux_native() {
-    if [[ $ANLAND_HAVE_KGSL -eq 0 ]]; then
-        printf '%b\n' "${RED}Currently, running Anland: Termux in Termux Native on non-Snapdragon processors is not supported. Please try running it in a PRoot/Chroot/LXC container.${NC}" >&2
-        return 1
-    fi
-
     if [[ -z ${TMPDIR:-} ]]; then
         printf '%b\n' "${RED}TMPDIR is not set in the Termux environment.${NC}" >&2
         return 1
@@ -343,7 +338,9 @@ start_termux_native() {
     export XDG_RUNTIME_DIR="$TMPDIR/run"
     export ANLAND_NO_DRM_DEVICE=1
     export EGL_PLATFORM=surfaceless
-    enable_kgsl
+    if [[ $ANLAND_HAVE_KGSL -eq 1 ]]; then
+        enable_kgsl
+    fi
     start_audio_services
 
     rm -f "$XDG_RUNTIME_DIR"/wayland-* > /dev/null 2>&1
