@@ -38,8 +38,9 @@
     <string name="keycode_unknown">Keycode %1$d</string>
 
     <!-- Accessibility -->
-    <string name="accessibility_switch">Accessibility Key Interception</string>
-    <string name="accessibility_hint">Intercept function keys (Fn, F1-F12 etc.) via AccessibilityService and convert tablet-keyboard Back/Browser Back to ESC. Enable this if external keyboard Fn combos or ESC don\'t reach the desktop correctly. Requires Accessibility permission granted in system Settings &gt; Accessibility (one-time).</string>
+    <string name="accessibility_manual">Enable Accessibility service for intercepting system shortcuts manually</string>
+    <string name="accessibility_manual_hint">Open Accessibility settings and enable Anland Termux KeyInterceptor. Intercepts system shortcuts and function keys, and converts tablet-keyboard Back/Browser Back to ESC while the desktop has focus.</string>
+    <string name="accessibility_settings_unavailable">Could not open Accessibility settings. Open them manually in Android Settings.</string>
 
     <!-- Extra keys bar -->
     <string name="extra_keys_switch">Extra Keys Bar (special keys)</string>

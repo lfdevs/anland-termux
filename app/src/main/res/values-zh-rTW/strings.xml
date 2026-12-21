@@ -38,8 +38,9 @@
     <string name="keycode_unknown">鍵碼 %1$d</string>
 
     <!-- Accessibility -->
-    <string name="accessibility_switch">無障礙按鍵攔截</string>
-    <string name="accessibility_hint">透過無障礙服務攔截功能鍵（Fn、F1-F12 等），並將平板鍵盤回報的返回／瀏覽器上一頁鍵轉換為 ESC。如果外接鍵盤的 Fn 組合鍵或 ESC 無法正確傳到桌面，請啟用此項。需要在系統 設定 &gt; 無障礙 中授予無障礙權限（僅需一次）。</string>
+    <string name="accessibility_manual">手動啟用無障礙服務以攔截系統快捷鍵</string>
+    <string name="accessibility_manual_hint">開啟系統無障礙設定並啟用 Anland Termux KeyInterceptor。桌面取得焦點時攔截系統快捷鍵和功能鍵，並將平板鍵盤的返回／瀏覽器上一頁鍵轉換為 ESC。</string>
+    <string name="accessibility_settings_unavailable">無法開啟無障礙設定，請在 Android 系統設定中手動開啟。</string>
 
     <!-- Extra keys bar -->
     <string name="extra_keys_switch">擴充按鍵列（特殊按鍵）</string>

@@ -59,6 +59,7 @@ public class MainActivity extends ComponentActivity
 
     private SurfaceView surfaceView;
     private boolean surfaceReady = false;
+    private boolean mAccessibilityCaptureReleased = false;
     // System-clipboard bridge; also the target for the native clipboard callbacks.
     private Clipboard clipboard;
     private static final String PREFS_NAME = "anland_settings";
@@ -91,7 +92,6 @@ public class MainActivity extends ComponentActivity
     private AudioManager mAudioManager;
     private AudioFocusRequest mAudioFocusRequest;
     private static final String DEFAULT_SOCKET_PATH = "/data/data/com.termux/files/usr/tmp/anland/display_daemon.sock";
-    private static final String KEY_ACCESSIBILITY_ENABLED = "accessibility_key_intercept";
     private static final String KEY_EXTRA_KEYS_ENABLED = "extra_keys_bar";
     private static final String KEY_AUTO_SHOW_EXTRA_KEYS = "auto_show_extra_keys";
     private static final String KEY_EXTRA_KEYS_LAYOUT = "extra_keys_layout";
@@ -228,6 +228,9 @@ public class MainActivity extends ComponentActivity
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
+        if (hasFocus)
+            mAccessibilityCaptureReleased = false;
+        KeyInterceptor.recheck();
         if (hasFocus && clipboard != null) {
             clipboard.pushClipboard();
         }
@@ -820,8 +823,7 @@ public class MainActivity extends ComponentActivity
             case UserActions.RELEASE_POINTER_AND_KEYBOARD_CAPTURE:
                 if (surfaceView.hasPointerCapture())
                     surfaceView.releasePointerCapture();
-                getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
-                    .putBoolean(KEY_ACCESSIBILITY_ENABLED, false).apply();
+                mAccessibilityCaptureReleased = true;
                 KeyInterceptor.releaseCapture();
                 break;
             case UserActions.RESTART_ACTIVITY:
@@ -1532,8 +1534,7 @@ public class MainActivity extends ComponentActivity
     }
 
     public boolean isAccessibilityInterceptEnabled() {
-        return !isHudEditing() && getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-                .getBoolean(KEY_ACCESSIBILITY_ENABLED, false);
+        return hasWindowFocus() && !isHudEditing() && !mAccessibilityCaptureReleased;
     }
 
     @Override

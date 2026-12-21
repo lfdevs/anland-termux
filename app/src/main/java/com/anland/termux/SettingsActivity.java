@@ -65,11 +65,7 @@ public class SettingsActivity extends ComponentActivity {
     }
 
     public void onSettingsReplaced() {
-        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-        if (prefs.getBoolean("accessibility_key_intercept", false))
-            KeyInterceptor.launch(this);
-        else
-            KeyInterceptor.shutdown(false);
+        // Accessibility service activation is managed by Android, not backups.
         // Recreate remembered Compose preference state, preserving the current page.
         recreate();
     }
