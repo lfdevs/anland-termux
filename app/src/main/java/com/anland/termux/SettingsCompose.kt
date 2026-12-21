@@ -454,7 +454,6 @@ private fun androidx.compose.foundation.lazy.LazyListScope.keyboardPage(
             }
         }
     }
-    item { AccessibilitySettings(activity, prefs) }
     item {
         val hudEnabled = rememberBooleanPref(prefs, "use_hud_overlay", false)
         SettingCard(contentPadding = 0.dp, itemSpacing = 0.dp) {
@@ -487,6 +486,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.keyboardPage(
     }
     item { CustomLayoutSetting(activity, prefs) }
     item { VirtualKeyboardLayoutSetting(prefs) }
+    item { AccessibilitySettings(activity, prefs) }
 }
 
 @Composable
