@@ -6,8 +6,12 @@
 package com.anland.termux
 
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.SharedPreferences
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Rect
 import android.net.Uri
@@ -27,6 +31,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -151,7 +156,8 @@ private const val KEY_CAMERA_ENABLED = "camera_enabled"
 private const val KEY_AUDIO_KEEPALIVE = "audio_keepalive"
 private const val KEY_SPEAKER_LATENCY_MS = "speaker_latency_ms"
 private const val KEY_MIC_LATENCY_MS = "mic_latency_ms"
-private const val KEY_ACCESSIBILITY_ENABLED = "accessibility_key_intercept"
+private const val KEY_ACCESSIBILITY_AUTO = "accessibility_key_intercept_automatically"
+private const val KEY_FILTER_OUT_WIN_KEY = "filter_out_win_key"
 private const val KEY_EXTRA_KEYS_ENABLED = "extra_keys_bar"
 private const val KEY_AUTO_SHOW_EXTRA_KEYS = "auto_show_extra_keys"
 private const val KEY_EXTRA_KEYS_LAYOUT = "extra_keys_layout"
@@ -449,16 +455,6 @@ private fun androidx.compose.foundation.lazy.LazyListScope.keyboardPage(
         }
     }
     item {
-        val enabled = rememberBooleanPref(prefs, KEY_ACCESSIBILITY_ENABLED, false)
-        SettingCard(contentPadding = 0.dp, itemSpacing = 0.dp) {
-            SwitchSetting(R.string.accessibility_switch, R.string.accessibility_hint, enabled.value) {
-                enabled.value = it
-                prefs.edit().putBoolean(KEY_ACCESSIBILITY_ENABLED, it).apply()
-                if (it) KeyInterceptor.launch(activity) else KeyInterceptor.shutdown(false)
-            }
-        }
-    }
-    item {
         val hudEnabled = rememberBooleanPref(prefs, "use_hud_overlay", false)
         SettingCard(contentPadding = 0.dp, itemSpacing = 0.dp) {
             SwitchSetting(R.string.hud_controls_switch, R.string.hud_controls_hint, hudEnabled.value) {
@@ -490,6 +486,87 @@ private fun androidx.compose.foundation.lazy.LazyListScope.keyboardPage(
     }
     item { CustomLayoutSetting(activity, prefs) }
     item { VirtualKeyboardLayoutSetting(prefs) }
+    item { AccessibilitySettings(activity, prefs) }
+}
+
+@Composable
+private fun AccessibilitySettings(activity: SettingsActivity, prefs: SharedPreferences) {
+    val automatic = rememberBooleanPref(prefs, KEY_ACCESSIBILITY_AUTO, false)
+    val filterWinKey = rememberBooleanPref(prefs, KEY_FILTER_OUT_WIN_KEY, false)
+    var showPermissionDialog by remember { mutableStateOf(false) }
+
+    SettingCard(contentPadding = 0.dp, itemSpacing = 0.dp) {
+        ListItem(
+            modifier = Modifier.fillMaxWidth().clickable {
+                try {
+                    activity.startActivity(android.content.Intent(
+                        android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                } catch (_: ActivityNotFoundException) {
+                    Toast.makeText(activity, R.string.accessibility_settings_unavailable,
+                        Toast.LENGTH_LONG).show()
+                }
+            },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            headlineContent = { Text(stringResource(R.string.accessibility_manual)) },
+            supportingContent = { Text(stringResource(R.string.accessibility_manual_hint)) }
+        )
+        SwitchSetting(
+            R.string.accessibility_auto,
+            R.string.accessibility_auto_hint,
+            automatic.value
+        ) { enabled ->
+            if (enabled && activity.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS)
+                != PackageManager.PERMISSION_GRANTED) {
+                showPermissionDialog = true
+            } else {
+                automatic.value = enabled
+                prefs.edit().putBoolean(KEY_ACCESSIBILITY_AUTO, enabled).apply()
+                if (enabled) {
+                    if (!KeyInterceptor.launch(activity))
+                        automatic.value = false
+                } else {
+                    KeyInterceptor.shutdown(false)
+                }
+            }
+        }
+        SwitchSetting(
+            R.string.accessibility_filter_win_key,
+            R.string.accessibility_filter_win_key_hint,
+            filterWinKey.value
+        ) { enabled ->
+            filterWinKey.value = enabled
+            prefs.edit().putBoolean(KEY_FILTER_OUT_WIN_KEY, enabled).apply()
+        }
+    }
+
+    if (showPermissionDialog) {
+        val grantCommand = "adb shell pm grant ${activity.packageName} ${Manifest.permission.WRITE_SECURE_SETTINGS}"
+        AlertDialog(
+            onDismissRequest = { showPermissionDialog = false },
+            title = { Text(stringResource(R.string.accessibility_auto_permission_title)) },
+            text = {
+                Text(
+                    text = stringResource(R.string.accessibility_auto_permission_hint, grantCommand),
+                    modifier = Modifier.combinedClickable(
+                        onClick = {},
+                        onLongClickLabel = stringResource(R.string.accessibility_auto_copy_command),
+                        onLongClick = {
+                            activity.getSystemService(ClipboardManager::class.java)?.let { clipboard ->
+                                clipboard.setPrimaryClip(ClipData.newPlainText("ADB", grantCommand))
+                                Toast.makeText(activity, R.string.accessibility_auto_command_copied,
+                                    Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    )
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showPermissionDialog = false }) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            }
+        )
+    }
 }
 
 @Composable
