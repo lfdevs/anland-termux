@@ -6,6 +6,8 @@
 package com.anland.termux
 
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.SharedPreferences
 import android.Manifest
 import android.content.Context
@@ -29,6 +31,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -537,11 +540,25 @@ private fun AccessibilitySettings(activity: SettingsActivity, prefs: SharedPrefe
     }
 
     if (showPermissionDialog) {
+        val grantCommand = "adb shell pm grant ${activity.packageName} ${Manifest.permission.WRITE_SECURE_SETTINGS}"
         AlertDialog(
             onDismissRequest = { showPermissionDialog = false },
             title = { Text(stringResource(R.string.accessibility_auto_permission_title)) },
             text = {
-                Text(stringResource(R.string.accessibility_auto_permission_hint, activity.packageName))
+                Text(
+                    text = stringResource(R.string.accessibility_auto_permission_hint, grantCommand),
+                    modifier = Modifier.combinedClickable(
+                        onClick = {},
+                        onLongClickLabel = stringResource(R.string.accessibility_auto_copy_command),
+                        onLongClick = {
+                            activity.getSystemService(ClipboardManager::class.java)?.let { clipboard ->
+                                clipboard.setPrimaryClip(ClipData.newPlainText("ADB", grantCommand))
+                                Toast.makeText(activity, R.string.accessibility_auto_command_copied,
+                                    Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    )
+                )
             },
             confirmButton = {
                 TextButton(onClick = { showPermissionDialog = false }) {

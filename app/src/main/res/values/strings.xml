@@ -44,7 +44,9 @@
     <string name="accessibility_auto">Enable Accessibility service for intercepting system shortcuts automatically</string>
     <string name="accessibility_auto_hint">Automatically enable Anland Termux KeyInterceptor when Anland Termux opens. Requires WRITE_SECURE_SETTINGS permission.</string>
     <string name="accessibility_auto_permission_title">Permission required</string>
-    <string name="accessibility_auto_permission_hint">Grant WRITE_SECURE_SETTINGS permission with ADB, then enable this setting again.\n\nadb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS</string>
+    <string name="accessibility_auto_permission_hint">Grant WRITE_SECURE_SETTINGS permission with ADB, then enable this setting again. Long-press this text to copy the command.\n\n%1$s</string>
+    <string name="accessibility_auto_copy_command">Copy ADB command</string>
+    <string name="accessibility_auto_command_copied">ADB command copied</string>
     <string name="accessibility_auto_failed">Could not enable the Accessibility service automatically. Check WRITE_SECURE_SETTINGS permission or use the manual entry.</string>
 
     <string name="accessibility_filter_win_key">Filter out intercepted Win (Meta/Mod4) key</string>
