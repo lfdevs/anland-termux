@@ -41,6 +41,11 @@
     <string name="accessibility_manual">Enable Accessibility service for intercepting system shortcuts manually</string>
     <string name="accessibility_manual_hint">Open Accessibility settings and enable Anland Termux KeyInterceptor. Intercepts system shortcuts and function keys, and converts tablet-keyboard Back/Browser Back to ESC while the desktop has focus.</string>
     <string name="accessibility_settings_unavailable">Could not open Accessibility settings. Open them manually in Android Settings.</string>
+    <string name="accessibility_auto">Enable Accessibility service for intercepting system shortcuts automatically</string>
+    <string name="accessibility_auto_hint">Automatically enable Anland Termux KeyInterceptor when Anland Termux opens. Requires WRITE_SECURE_SETTINGS permission.</string>
+    <string name="accessibility_auto_permission_title">Permission required</string>
+    <string name="accessibility_auto_permission_hint">Grant WRITE_SECURE_SETTINGS permission with ADB, then enable this setting again.\n\nadb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS</string>
+    <string name="accessibility_auto_failed">Could not enable the Accessibility service automatically. Check WRITE_SECURE_SETTINGS permission or use the manual entry.</string>
 
     <!-- Extra keys bar -->
     <string name="extra_keys_switch">Extra Keys Bar (special keys)</string>

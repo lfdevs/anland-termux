@@ -2,19 +2,22 @@ package com.anland.termux;
 
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.AccessibilityServiceInfo;
+import android.Manifest;
+import android.content.ComponentName;
 import android.content.Context;
-import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.view.KeyEvent;
 import android.view.accessibility.AccessibilityEvent;
+import android.widget.Toast;
 
 import java.util.LinkedHashSet;
 
 public class KeyInterceptor extends AccessibilityService {
     private static final String PREFS_NAME = "anland_settings";
-    private static final String KEY_ACCESSIBILITY_ENABLED = "accessibility_key_intercept";
+    private static final String KEY_ACCESSIBILITY_AUTO = "accessibility_key_intercept_automatically";
 
     LinkedHashSet<Integer> pressedKeys = new LinkedHashSet<>();
 
@@ -27,25 +30,42 @@ public class KeyInterceptor extends AccessibilityService {
         self = this;
     }
 
-    public static void launch(Context ctx) {
+    public static boolean launch(Context ctx) {
         try {
-            String service = "com.anland.termux/.KeyInterceptor";
+            if (ctx.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS)
+                    != PackageManager.PERMISSION_GRANTED)
+                throw new SecurityException("WRITE_SECURE_SETTINGS is not granted");
+
+            ComponentName component = new ComponentName(ctx, KeyInterceptor.class);
+            String service = component.flattenToShortString();
             String enabled = Settings.Secure.getString(ctx.getContentResolver(),
                     Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
 
-            if (enabled == null || enabled.isEmpty())
-                enabled = service;
-            else if (!enabled.contains(service))
-                enabled += ":" + service;
+            boolean listed = false;
+            if (enabled != null) {
+                for (String entry : enabled.split(":")) {
+                    if (component.equals(ComponentName.unflattenFromString(entry))) {
+                        listed = true;
+                        break;
+                    }
+                }
+            }
+            if (!listed)
+                enabled = enabled == null || enabled.isEmpty() ? service : enabled + ":" + service;
 
-            Settings.Secure.putString(ctx.getContentResolver(),
-                    Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, enabled);
-            Settings.Secure.putString(ctx.getContentResolver(),
-                    Settings.Secure.ACCESSIBILITY_ENABLED, "1");
+            if (!Settings.Secure.putString(ctx.getContentResolver(),
+                    Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, enabled)
+                    || !Settings.Secure.putInt(ctx.getContentResolver(),
+                    Settings.Secure.ACCESSIBILITY_ENABLED, 1))
+                throw new IllegalStateException("Could not enable accessibility service");
             launchedAutomatically = true;
-        } catch (SecurityException e) {
-            android.util.Log.w("KeyInterceptor", "No WRITE_SECURE_SETTINGS permission", e);
-            // User must enable via system Settings > Accessibility manually
+            return true;
+        } catch (SecurityException | IllegalStateException e) {
+            android.util.Log.w("KeyInterceptor", "Could not enable accessibility service", e);
+            ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+                    .putBoolean(KEY_ACCESSIBILITY_AUTO, false).apply();
+            Toast.makeText(ctx, R.string.accessibility_auto_failed, Toast.LENGTH_LONG).show();
+            return false;
         }
     }
 
@@ -57,6 +77,7 @@ public class KeyInterceptor extends AccessibilityService {
             self.disableSelf();
             self.pressedKeys.clear();
             self = null;
+            launchedAutomatically = false;
         }
     }
 
@@ -84,7 +105,22 @@ public class KeyInterceptor extends AccessibilityService {
     protected void onServiceConnected() {
         super.onServiceConnected();
         self = this;
+        if (launchedAutomatically && !getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                .getBoolean(KEY_ACCESSIBILITY_AUTO, false)) {
+            shutdown(false);
+            return;
+        }
         recheck();
+    }
+
+    @Override
+    public void onDestroy() {
+        if (self == this) {
+            handler.removeCallbacks(disableImmediatelyCallback);
+            self = null;
+        }
+        pressedKeys.clear();
+        super.onDestroy();
     }
 
     public static void recheck() {

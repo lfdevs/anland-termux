@@ -92,6 +92,7 @@ public class MainActivity extends ComponentActivity
     private AudioManager mAudioManager;
     private AudioFocusRequest mAudioFocusRequest;
     private static final String DEFAULT_SOCKET_PATH = "/data/data/com.termux/files/usr/tmp/anland/display_daemon.sock";
+    private static final String KEY_ACCESSIBILITY_AUTO = "accessibility_key_intercept_automatically";
     private static final String KEY_EXTRA_KEYS_ENABLED = "extra_keys_bar";
     private static final String KEY_AUTO_SHOW_EXTRA_KEYS = "auto_show_extra_keys";
     private static final String KEY_EXTRA_KEYS_LAYOUT = "extra_keys_layout";
@@ -745,7 +746,11 @@ public class MainActivity extends ComponentActivity
             if (nm != null) nm.cancel(NOTIFICATION_ID);
         }
 
-        // Re-check accessibility service state on resume
+        SharedPreferences accessibilityPrefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        if (accessibilityPrefs.getBoolean(KEY_ACCESSIBILITY_AUTO, false))
+            KeyInterceptor.launch(this);
+        else
+            KeyInterceptor.shutdown(true);
         KeyInterceptor.recheck();
 
         // If the user edited the layout JSON in Settings, rebuild the bar so the

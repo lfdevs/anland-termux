@@ -41,6 +41,11 @@
     <string name="accessibility_manual">手動啟用無障礙服務以攔截系統快捷鍵</string>
     <string name="accessibility_manual_hint">開啟系統無障礙設定並啟用 Anland Termux KeyInterceptor。桌面取得焦點時攔截系統快捷鍵和功能鍵，並將平板鍵盤的返回／瀏覽器上一頁鍵轉換為 ESC。</string>
     <string name="accessibility_settings_unavailable">無法開啟無障礙設定，請在 Android 系統設定中手動開啟。</string>
+    <string name="accessibility_auto">自動啟用無障礙服務以攔截系統快捷鍵</string>
+    <string name="accessibility_auto_hint">開啟 Anland Termux 時自動啟用 KeyInterceptor。需要 WRITE_SECURE_SETTINGS 權限。</string>
+    <string name="accessibility_auto_permission_title">需要授予權限</string>
+    <string name="accessibility_auto_permission_hint">請透過 ADB 授予 WRITE_SECURE_SETTINGS 權限，然後重新啟用此設定。\n\nadb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS</string>
+    <string name="accessibility_auto_failed">無法自動啟用無障礙服務，請檢查 WRITE_SECURE_SETTINGS 權限或透過手動入口啟用。</string>
 
     <!-- Extra keys bar -->
     <string name="extra_keys_switch">擴充按鍵列（特殊按鍵）</string>

@@ -7,7 +7,9 @@ package com.anland.termux
 
 import android.content.ActivityNotFoundException
 import android.content.SharedPreferences
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Rect
 import android.net.Uri
@@ -151,6 +153,7 @@ private const val KEY_CAMERA_ENABLED = "camera_enabled"
 private const val KEY_AUDIO_KEEPALIVE = "audio_keepalive"
 private const val KEY_SPEAKER_LATENCY_MS = "speaker_latency_ms"
 private const val KEY_MIC_LATENCY_MS = "mic_latency_ms"
+private const val KEY_ACCESSIBILITY_AUTO = "accessibility_key_intercept_automatically"
 private const val KEY_EXTRA_KEYS_ENABLED = "extra_keys_bar"
 private const val KEY_AUTO_SHOW_EXTRA_KEYS = "auto_show_extra_keys"
 private const val KEY_EXTRA_KEYS_LAYOUT = "extra_keys_layout"
@@ -447,7 +450,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.keyboardPage(
             }
         }
     }
-    item { AccessibilitySettings(activity) }
+    item { AccessibilitySettings(activity, prefs) }
     item {
         val hudEnabled = rememberBooleanPref(prefs, "use_hud_overlay", false)
         SettingCard(contentPadding = 0.dp, itemSpacing = 0.dp) {
@@ -483,7 +486,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.keyboardPage(
 }
 
 @Composable
-private fun AccessibilitySettings(activity: SettingsActivity) {
+private fun AccessibilitySettings(activity: SettingsActivity, prefs: SharedPreferences) {
+    val automatic = rememberBooleanPref(prefs, KEY_ACCESSIBILITY_AUTO, false)
+    var showPermissionDialog by remember { mutableStateOf(false) }
+
     SettingCard(contentPadding = 0.dp, itemSpacing = 0.dp) {
         ListItem(
             modifier = Modifier.fillMaxWidth().clickable {
@@ -498,6 +504,40 @@ private fun AccessibilitySettings(activity: SettingsActivity) {
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             headlineContent = { Text(stringResource(R.string.accessibility_manual)) },
             supportingContent = { Text(stringResource(R.string.accessibility_manual_hint)) }
+        )
+        SwitchSetting(
+            R.string.accessibility_auto,
+            R.string.accessibility_auto_hint,
+            automatic.value
+        ) { enabled ->
+            if (enabled && activity.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS)
+                != PackageManager.PERMISSION_GRANTED) {
+                showPermissionDialog = true
+            } else {
+                automatic.value = enabled
+                prefs.edit().putBoolean(KEY_ACCESSIBILITY_AUTO, enabled).apply()
+                if (enabled) {
+                    if (!KeyInterceptor.launch(activity))
+                        automatic.value = false
+                } else {
+                    KeyInterceptor.shutdown(false)
+                }
+            }
+        }
+    }
+
+    if (showPermissionDialog) {
+        AlertDialog(
+            onDismissRequest = { showPermissionDialog = false },
+            title = { Text(stringResource(R.string.accessibility_auto_permission_title)) },
+            text = {
+                Text(stringResource(R.string.accessibility_auto_permission_hint, activity.packageName))
+            },
+            confirmButton = {
+                TextButton(onClick = { showPermissionDialog = false }) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            }
         )
     }
 }
