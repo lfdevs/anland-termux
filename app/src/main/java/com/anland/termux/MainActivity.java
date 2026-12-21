@@ -93,6 +93,7 @@ public class MainActivity extends ComponentActivity
     private AudioFocusRequest mAudioFocusRequest;
     private static final String DEFAULT_SOCKET_PATH = "/data/data/com.termux/files/usr/tmp/anland/display_daemon.sock";
     private static final String KEY_ACCESSIBILITY_AUTO = "accessibility_key_intercept_automatically";
+    private static final String KEY_FILTER_OUT_WIN_KEY = "filter_out_win_key";
     private static final String KEY_EXTRA_KEYS_ENABLED = "extra_keys_bar";
     private static final String KEY_AUTO_SHOW_EXTRA_KEYS = "auto_show_extra_keys";
     private static final String KEY_EXTRA_KEYS_LAYOUT = "extra_keys_layout";
@@ -1464,6 +1465,13 @@ public class MainActivity extends ComponentActivity
     // the normal onKeyDown/onKeyUp might miss (e.g. Fn combos).
     public boolean handleAccessibilityKey(KeyEvent event) {
         if (isHudEditing()) return false;
+        // Leave Android/DeX Win-key shortcuts outside the interception path.
+        if (getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                .getBoolean(KEY_FILTER_OUT_WIN_KEY, false)
+                && (event.getKeyCode() == KeyEvent.KEYCODE_META_LEFT
+                || event.getKeyCode() == KeyEvent.KEYCODE_META_RIGHT
+                || event.isMetaPressed()))
+            return false;
         if (handleSoftKeyboardToggleKey(event))
             return true;
 

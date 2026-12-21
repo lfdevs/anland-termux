@@ -47,6 +47,9 @@
     <string name="accessibility_auto_permission_hint">请通过 ADB 授予 WRITE_SECURE_SETTINGS 权限，然后重新启用此设置。\n\nadb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS</string>
     <string name="accessibility_auto_failed">无法自动启用无障碍服务，请检查 WRITE_SECURE_SETTINGS 权限或通过手动入口启用。</string>
 
+    <string name="accessibility_filter_win_key">过滤拦截到的 Win（Meta/Mod4）键</string>
+    <string name="accessibility_filter_win_key_hint">将 Win/Meta 键及带 Meta 修饰的快捷键交给 Android 处理。需要启用无障碍服务。</string>
+
     <!-- Extra keys bar -->
     <string name="extra_keys_switch">扩展按键栏（特殊按键）</string>
     <string name="extra_keys_hint">显示类似 Termux 的底部按键栏，包含 ESC/TAB/CTRL/ALT/方向键/PgUp 等。显示区域会缩小以腾出空间，按键栏会随软键盘一起升起。下次返回桌面视图时生效。</string>

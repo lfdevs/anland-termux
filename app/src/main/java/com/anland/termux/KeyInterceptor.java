@@ -126,9 +126,11 @@ public class KeyInterceptor extends AccessibilityService {
     public static void recheck() {
         MainActivity a = getMainActivity();
         boolean shouldBeEnabled = (a != null && self != null) && a.isAccessibilityInterceptEnabled();
-        if (self != null && shouldBeEnabled != self.enabled) {
+        if (self == null)
+            return;
+        handler.removeCallbacks(disableImmediatelyCallback);
+        if (shouldBeEnabled != self.enabled) {
             if (shouldBeEnabled) {
-                handler.removeCallbacks(disableImmediatelyCallback);
                 android.util.Log.d("KeyInterceptor", "enabling interception service");
                 AccessibilityServiceInfo info = self.getServiceInfo();
                 info.flags |= AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS;

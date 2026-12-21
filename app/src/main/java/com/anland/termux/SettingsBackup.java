@@ -179,6 +179,7 @@ final class SettingsBackup {
                 UserActions.MEDIA_KEYS}) types.put(key, "string");
         for (String key : new String[]{"use_root", "mic_enabled", "camera_enabled", "audio_keepalive",
                 "accessibility_key_intercept", "accessibility_key_intercept_automatically",
+                "filter_out_win_key",
                 "extra_keys_bar", "auto_show_extra_keys",
                 "keyboard_floating", "settings_notification", "pip_mode", "touchpad_mode",
                 "pointer_capture", "scroll_reverse", "back_opens_extra_keys",

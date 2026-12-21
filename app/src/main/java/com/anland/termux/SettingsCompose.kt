@@ -154,6 +154,7 @@ private const val KEY_AUDIO_KEEPALIVE = "audio_keepalive"
 private const val KEY_SPEAKER_LATENCY_MS = "speaker_latency_ms"
 private const val KEY_MIC_LATENCY_MS = "mic_latency_ms"
 private const val KEY_ACCESSIBILITY_AUTO = "accessibility_key_intercept_automatically"
+private const val KEY_FILTER_OUT_WIN_KEY = "filter_out_win_key"
 private const val KEY_EXTRA_KEYS_ENABLED = "extra_keys_bar"
 private const val KEY_AUTO_SHOW_EXTRA_KEYS = "auto_show_extra_keys"
 private const val KEY_EXTRA_KEYS_LAYOUT = "extra_keys_layout"
@@ -488,6 +489,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.keyboardPage(
 @Composable
 private fun AccessibilitySettings(activity: SettingsActivity, prefs: SharedPreferences) {
     val automatic = rememberBooleanPref(prefs, KEY_ACCESSIBILITY_AUTO, false)
+    val filterWinKey = rememberBooleanPref(prefs, KEY_FILTER_OUT_WIN_KEY, false)
     var showPermissionDialog by remember { mutableStateOf(false) }
 
     SettingCard(contentPadding = 0.dp, itemSpacing = 0.dp) {
@@ -523,6 +525,14 @@ private fun AccessibilitySettings(activity: SettingsActivity, prefs: SharedPrefe
                     KeyInterceptor.shutdown(false)
                 }
             }
+        }
+        SwitchSetting(
+            R.string.accessibility_filter_win_key,
+            R.string.accessibility_filter_win_key_hint,
+            filterWinKey.value
+        ) { enabled ->
+            filterWinKey.value = enabled
+            prefs.edit().putBoolean(KEY_FILTER_OUT_WIN_KEY, enabled).apply()
         }
     }
 
