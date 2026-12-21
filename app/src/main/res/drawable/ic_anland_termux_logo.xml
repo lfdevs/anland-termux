@@ -1,0 +1,17 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="40dp"
+    android:height="32dp"
+    android:viewportWidth="40"
+    android:viewportHeight="32">
+    <!-- Preserve the foreground paths, tightly cropped to their visible bounds. -->
+    <group
+        android:translateX="-34"
+        android:translateY="-38">
+        <path
+            android:pathData="m56,66h18v4H56"
+            android:fillColor="#ffffff" />
+        <path
+            android:pathData="M46,38 L34,70h6l4.5,-12h9l1.5,4h6L52,38ZM49,46 L52,54h-6z"
+            android:fillColor="#ffffff" />
+    </group>
+</vector>

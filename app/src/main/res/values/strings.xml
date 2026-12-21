@@ -2,6 +2,10 @@
 <resources>
     <string name="settings_short_label">Settings</string>
 
+    <string name="disconnected_title">Not connected</string>
+    <string name="disconnected_help">Help</string>
+    <string name="disconnected_help_unavailable">No app can open the user guide.</string>
+
     <!-- Titles / section headers -->
     <string name="settings_title">Settings</string>
     <string name="section_soft_keyboard">Soft Keyboard Key</string>
