@@ -16,6 +16,10 @@ on:
         description: "Git ref to build"
         required: true
         default: "main"
+      draft_release:
+        description: "Draft a release"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -23,6 +27,9 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-26.04
+    outputs:
+      standard_artifact_id: ${{ steps.upload-standard.outputs.artifact-id }}
+      compatible_artifact_id: ${{ steps.upload-compatible.outputs.artifact-id }}
 
     env:
       GRADLE_VERSION: "9.7.1"
@@ -114,6 +121,7 @@ jobs:
           cat sha256sums.txt
 
       - name: Upload compatible APK artifacts
+        id: upload-compatible
         uses: actions/upload-artifact@v7
         with:
           name: anland-termux-apk-${{ github.run_id }}-${{ github.run_attempt }}-compatible
@@ -132,6 +140,7 @@ jobs:
           cat sha256sums.txt
 
       - name: Upload standard APK artifacts
+        id: upload-standard
         uses: actions/upload-artifact@v7
         with:
           name: anland-termux-apk-${{ github.run_id }}-${{ github.run_attempt }}
@@ -139,3 +148,56 @@ jobs:
             out/*.apk
             out/sha256sums.txt
           retention-days: 90
+
+  draft-release:
+    if: ${{ github.event.inputs.draft_release == 'true' }}
+    needs: build
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download both APK artifacts
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.build.outputs.standard_artifact_id }},${{ needs.build.outputs.compatible_artifact_id }}
+          path: artifacts
+
+      - name: Build release notes with checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          apks=(artifacts/*/*.apk)
+          if (( ${#apks[@]} != 2 )); then
+            echo "Expected two release APKs, found ${#apks[@]}" >&2
+            exit 1
+          fi
+
+          {
+            cat <<'EOF'
+          Based on [Anland Legacy](https://github.com/SuperTurtleDev/anland/tree/legacy).
+
+          ## Installation and Usage
+
+          See: [Anland: Termux User Guide](https://github.com/lfdevs/anland-termux/blob/main/docs/user-guide.md)
+
+          ## Checksums
+
+          ```text
+          EOF
+            for apk in "${apks[@]}"; do
+              (cd "${apk%/*}" && sha256sum -- "${apk##*/}")
+            done | sort -k2
+            printf '%s\n' '```'
+          } > release_body.md
+
+      - name: Upload APKs to draft release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ inputs.ref }}
+          name: 'Anland: Termux ${{ inputs.ref }}'
+          draft: true
+          body_path: release_body.md
+          files: artifacts/*/*.apk
+          fail_on_unmatched_files: true

@@ -376,7 +376,8 @@ Triggers:
 
 Manual input:
 
-- `ref`: required Git reference to build; may be a branch, TAG, or commit. The default is `termux`.
+- `ref`: required Git reference to build. It may be a branch, tag, or commit and defaults to `main`.
+- `draft_release`: defaults to `false`. To draft a release, dispatch the workflow from a tag, enter that tag name in `ref`, and enable this option. The draft uses `ref` as its tag and includes both APKs and their SHA-256 checksums.
 
 The build environment is fixed to JDK 21, Gradle 9.7.1, and Android NDK 29.0.14206865, and invokes both `tools/build-app.sh` and `tools/build-compatible-app.sh`. Pull-request builds add `-debug-<short SHA>` before the compatible suffix, for example `AnlandTermux-5.13.2-debug-70d1b85-compatible.apk`.
 

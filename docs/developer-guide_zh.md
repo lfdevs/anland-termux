@@ -374,7 +374,8 @@ Termux 软件包关联的 Pull requests：https://github.com/lfdevs/termux-packa
 
 手动输入：
 
-- `ref`：必填，要构建的 Git 引用，可以是分支、TAG 或 commit；默认值为 `termux`。
+- `ref`：必填，要构建的 Git 引用，可以是分支、TAG 或 commit，默认值为 `main`。
+- `draft_release`：默认值为 `false`。要起草 Release，请从 TAG 手动触发工作流，在 `ref` 中填写该 TAG 名称，并启用此选项。草稿使用 `ref` 作为 TAG，包含两个 APK 及其 SHA-256 校验和。
 
 构建环境固定使用 JDK 21、Gradle 9.7.1 和 Android NDK 29.0.14206865，并同时调用 `tools/build-app.sh` 与 `tools/build-compatible-app.sh`。Pull request 构建会在 compatible 后缀之前加入 `-debug-<短 SHA>`，例如 `AnlandTermux-5.13.2-debug-70d1b85-compatible.apk`。
 
