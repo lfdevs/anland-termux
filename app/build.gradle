@@ -25,7 +25,7 @@ android {
 
     defaultConfig {
         applicationId = "com.anland.termux"
-        minSdk = 30
+        minSdk = 28
         targetSdk = 37
         versionCode = 10
         versionName = "5.13.4.1"
@@ -45,6 +45,8 @@ android {
     productFlavors {
         standard {
             dimension "transport"
+            // Match Termux's compatibility changes in the shared process.
+            targetSdk = 28
             buildConfigField "boolean", "COMPATIBLE", "false"
         }
         compatible {

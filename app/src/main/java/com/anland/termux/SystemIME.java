@@ -2,6 +2,7 @@ package com.anland.termux;
 
 import android.app.Activity;
 import android.graphics.Color;
+import android.os.Build;
 import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
 import android.view.View;
@@ -12,6 +13,8 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 import java.nio.charset.StandardCharsets;
 
@@ -353,8 +356,8 @@ public final class SystemIME {
     }
 
     boolean isImeVisible() {
-        WindowInsets insets = activity.getWindow().getDecorView().getRootWindowInsets();
-        return insets != null && insets.isVisible(WindowInsets.Type.ime());
+        WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(activity.getWindow().getDecorView());
+        return insets != null && insets.isVisible(WindowInsetsCompat.Type.ime());
     }
 
     // The hidden editor remains enabled from the show request until the IME is
@@ -397,9 +400,11 @@ public final class SystemIME {
         // The insets API is the explicit user-driven show path on Android 11+
         // and later. Keep IMM below as a compatibility/focus-registration
         // fallback for devices that do not hand the view a controller yet.
-        WindowInsetsController controller = hiddenInput.getWindowInsetsController();
-        if (controller == null) controller = activity.getWindow().getInsetsController();
-        if (controller != null) controller.show(WindowInsets.Type.ime());
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            WindowInsetsController controller = hiddenInput.getWindowInsetsController();
+            if (controller == null) controller = activity.getWindow().getInsetsController();
+            if (controller != null) controller.show(WindowInsets.Type.ime());
+        }
 
         // showSoftInput() returns false when the view has not reached IMM's
         // served-view state. In that case ResultReceiver is not guaranteed to

@@ -2,6 +2,7 @@
 #include "display_consumer.h"
 #include "../common/socket_utils.h"
 
+#include <android/sharedmem.h>
 #include <errno.h>
 #include <poll.h>
 #include <pthread.h>
@@ -137,14 +138,9 @@ void free_resources(struct display_ctx *ctx){//释放资源，保留服务信息
 }
 static int create_shm(display_ctx *ctx)
 {
-    ctx->shm_fd = memfd_create("buf_select", MFD_CLOEXEC);
+    ctx->shm_fd = ASharedMemory_create("buf_select", sizeof(uint32_t));
     if (ctx->shm_fd < 0)
         return -1;
-    if (ftruncate(ctx->shm_fd, sizeof(uint32_t)) < 0) {
-        close(ctx->shm_fd);
-        ctx->shm_fd = -1;
-        return -1;
-    }
     ctx->shm_ptr = mmap(NULL, sizeof(uint32_t), PROT_READ | PROT_WRITE,
                         MAP_SHARED, ctx->shm_fd, 0);
     if (ctx->shm_ptr == MAP_FAILED) {

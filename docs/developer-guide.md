@@ -212,11 +212,13 @@ Requirements:
 Android Gradle Plugin 9.4.0
 Gradle 9.7.1
 Android NDK 29.0.14206865
-minSdk 30
+minSdk 28
 compileSdk 37
 compileSdkMinor 2
-targetSdk 37
+targetSdk 28 (standard), 37 (compatible)
 ```
+
+The standard APK targets API 28 to match Termux's compatibility behavior when both apps share the `com.termux` process. The compatible APK runs in its own process and retains target SDK 37.
 
 Build script:
 

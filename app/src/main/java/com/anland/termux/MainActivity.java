@@ -15,7 +15,6 @@ import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Color;
-import android.graphics.Insets;
 import android.hardware.display.DisplayManager;
 import android.content.SharedPreferences;
 import android.media.AudioAttributes;
@@ -43,13 +42,17 @@ import android.view.SurfaceView;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
-import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 import android.util.DisplayMetrics;   // ADDED
 import androidx.activity.ComponentActivity;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import com.anland.termux.hud.HudOverlayView;
 
 import java.nio.charset.StandardCharsets;
@@ -235,7 +238,7 @@ public class MainActivity extends ComponentActivity
             @Override public void onDisplayAdded(int displayId) {}
             @Override public void onDisplayRemoved(int displayId) {}
             @Override public void onDisplayChanged(int displayId) {
-                Display d = getDisplay();
+                Display d = getActivityDisplay();
                 if (d != null && d.getDisplayId() == displayId)
                     pushRefreshRate();
             }
@@ -252,8 +255,14 @@ public class MainActivity extends ComponentActivity
         }
     }
 
+    @SuppressWarnings("deprecation")
+    private Display getActivityDisplay() {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                ? getDisplay() : getWindowManager().getDefaultDisplay();
+    }
+
     private void pushRefreshRate() {
-        Display d = getDisplay();
+        Display d = getActivityDisplay();
         if (d != null)
             Native.nativeSetRefreshRate(d.getRefreshRate());
     }
@@ -349,7 +358,13 @@ public class MainActivity extends ComponentActivity
         // Take over inset handling: the IME insets are dispatched to our
         // OnApplyWindowInsetsListener (so we can resize the surface) instead of
         // the system auto-panning the fullscreen window.
-        getWindow().setDecorFitsSystemWindows(false);
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            // Legacy IME insets require a resizable window, even in immersive mode.
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+            getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
+                    | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        }
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         applySavedWindowBrightness();
 
         surfaceView = new SurfaceView(this);
@@ -456,7 +471,7 @@ public class MainActivity extends ComponentActivity
             surfaceView.requestFocus();
         surfaceView.getHolder().addCallback(this);
 
-        root.setOnApplyWindowInsetsListener((v, insets) -> {
+        ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
             // When the IME hides by any means (toggle, system back, or the IME's
             // own close button), release the hidden input so its focus state
             // stays in sync — otherwise reopening needs a second press.
@@ -465,7 +480,7 @@ public class MainActivity extends ComponentActivity
             // showSoftInput(), and disabling the target there makes the first
             // bound-key press appear to do nothing.
             boolean imeWasVisible = mImeBottom > 0;
-            if (!insets.isVisible(WindowInsets.Type.ime()) && imeWasVisible) {
+            if (!insets.isVisible(WindowInsetsCompat.Type.ime()) && imeWasVisible) {
                 View focused = getCurrentFocus();
                 systemIme.releaseHiddenInput();
                 if (focused == systemIme.getInputView() || getCurrentFocus() == null)
@@ -473,7 +488,7 @@ public class MainActivity extends ComponentActivity
             }
             applyDisplaySafeInsets(insets);
             applyImeInset(insets);
-            return v.onApplyWindowInsets(insets);
+            return ViewCompat.onApplyWindowInsets(v, insets);
         });
 
         setupFullscreen();
@@ -511,8 +526,8 @@ public class MainActivity extends ComponentActivity
         if (show) {
             if (surfaceView.hasPointerCapture()) surfaceView.releasePointerCapture();
             systemIme.releaseHiddenInput();
-            WindowInsetsController controller = getWindow().getInsetsController();
-            if (controller != null) controller.hide(WindowInsets.Type.ime());
+            WindowCompat.getInsetsController(getWindow(), surfaceView)
+                    .hide(WindowInsetsCompat.Type.ime());
             mRoot.clearFocus();
             surfaceView.setPointerIcon(null);
         } else {
@@ -541,8 +556,8 @@ public class MainActivity extends ComponentActivity
         if (surfaceView.hasPointerCapture()) surfaceView.releasePointerCapture();
         releaseAllMouseButtons();
         systemIme.releaseHiddenInput();
-        WindowInsetsController controller = getWindow().getInsetsController();
-        if (controller != null) controller.hide(WindowInsets.Type.ime());
+        WindowCompat.getInsetsController(getWindow(), surfaceView)
+                .hide(WindowInsetsCompat.Type.ime());
         virtualKeyboardView.setVisibility(View.GONE);
         setExtraKeysBarVisible(false);
         mHudOverlay.reset();
@@ -659,39 +674,41 @@ public class MainActivity extends ComponentActivity
     }
 
     private void setupFullscreen() {
-        WindowInsetsController ctrl = getWindow().getInsetsController();
-        if (ctrl != null) {
-            ctrl.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
-            ctrl.setSystemBarsBehavior(
-                WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-        }
+        WindowInsetsControllerCompat ctrl = WindowCompat.getInsetsController(getWindow(), surfaceView);
+        ctrl.hide(WindowInsetsCompat.Type.statusBars() | WindowInsetsCompat.Type.navigationBars());
+        ctrl.setSystemBarsBehavior(
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
         WindowManager.LayoutParams attrs = getWindow().getAttributes();
         attrs.layoutInDisplayCutoutMode = DisplayCutoutMode.hidesCutout(mDisplayCutoutMode)
-            ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            ? (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES)
             : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER;
         getWindow().setAttributes(attrs);
     }
 
-    private void applyDisplaySafeInsets(WindowInsets insets) {
+    private void applyDisplaySafeInsets(WindowInsetsCompat insets) {
         Insets cutout = Insets.NONE;
         // Android 15+ forces full-screen apps targeting API 35+ into cutout areas,
         // even when NEVER is requested. Recreate Termux:X11's safe layout manually.
         if (!DisplayCutoutMode.hidesCutout(mDisplayCutoutMode)
                 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM)
-            cutout = insets.getInsets(WindowInsets.Type.displayCutout());
+            cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout());
 
         int roundedCornerTop = 0;
         int roundedCornerBottom = 0;
         int roundedCornerLeft = 0;
         int roundedCornerRight = 0;
         if (!DisplayCutoutMode.hidesRoundedCorners(mDisplayCutoutMode)
-                && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                && insets.toWindowInsets() != null) {
             // Keep full-width strips clear of the rounded corners, matching the
             // rectangular safe area used below edge-to-edge input methods.
-            RoundedCorner topLeft = insets.getRoundedCorner(RoundedCorner.POSITION_TOP_LEFT);
-            RoundedCorner topRight = insets.getRoundedCorner(RoundedCorner.POSITION_TOP_RIGHT);
-            RoundedCorner bottomLeft = insets.getRoundedCorner(RoundedCorner.POSITION_BOTTOM_LEFT);
-            RoundedCorner bottomRight = insets.getRoundedCorner(RoundedCorner.POSITION_BOTTOM_RIGHT);
+            WindowInsets platformInsets = insets.toWindowInsets();
+            RoundedCorner topLeft = platformInsets.getRoundedCorner(RoundedCorner.POSITION_TOP_LEFT);
+            RoundedCorner topRight = platformInsets.getRoundedCorner(RoundedCorner.POSITION_TOP_RIGHT);
+            RoundedCorner bottomLeft = platformInsets.getRoundedCorner(RoundedCorner.POSITION_BOTTOM_LEFT);
+            RoundedCorner bottomRight = platformInsets.getRoundedCorner(RoundedCorner.POSITION_BOTTOM_RIGHT);
             if (topLeft != null) {
                 roundedCornerTop = topLeft.getRadius();
                 roundedCornerLeft = topLeft.getRadius();
@@ -728,7 +745,7 @@ public class MainActivity extends ComponentActivity
         // bottom safe inset there would leave a black strip between the desktop
         // (or extra-keys bar) and the keyboard. Use this dispatch's IME state,
         // rather than mImeBottom, because it has not been updated yet.
-        if (!mKeyboardFloating && insets.isVisible(WindowInsets.Type.ime())) {
+        if (!mKeyboardFloating && insets.isVisible(WindowInsetsCompat.Type.ime())) {
             safeInsets = Insets.of(safeInsets.left, safeInsets.top, safeInsets.right, 0);
         }
 
@@ -803,6 +820,7 @@ public class MainActivity extends ComponentActivity
         if (getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
                 .getBoolean(KEY_NOTIFICATION_ENABLED, true)) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                    && getApplicationInfo().targetSdkVersion >= Build.VERSION_CODES.TIRAMISU
                     && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
                             != PackageManager.PERMISSION_GRANTED) {
                 requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1003);
@@ -1034,9 +1052,12 @@ public class MainActivity extends ComponentActivity
 
     private boolean hasPipPermission() {
         AppOpsManager appOps = getSystemService(AppOpsManager.class);
-        return appOps != null && appOps.unsafeCheckOpNoThrow(
-            AppOpsManager.OPSTR_PICTURE_IN_PICTURE,
-            android.os.Process.myUid(), getPackageName()) == AppOpsManager.MODE_ALLOWED;
+        if (appOps == null) return false;
+        int uid = android.os.Process.myUid();
+        int mode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                ? appOps.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_PICTURE_IN_PICTURE, uid, getPackageName())
+                : appOps.checkOpNoThrow(AppOpsManager.OPSTR_PICTURE_IN_PICTURE, uid, getPackageName());
+        return mode == AppOpsManager.MODE_ALLOWED;
     }
 
     @Override
@@ -1214,8 +1235,8 @@ public class MainActivity extends ComponentActivity
     // surfaceChanged -> nativeStart and the producer's resize path, so the
     // focused window relayouts into the upper region instead of hiding behind
     // the keyboard. Reset when the IME goes away.
-    private void applyImeInset(WindowInsets insets) {
-        int newImeBottom = insets.getInsets(WindowInsets.Type.ime()).bottom;
+    private void applyImeInset(WindowInsetsCompat insets) {
+        int newImeBottom = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom;
         boolean imeVisible = newImeBottom > 0;
         boolean wasImeVisible = mImeBottom > 0;
 
@@ -1435,7 +1456,8 @@ public class MainActivity extends ComponentActivity
             }
 
             if (isMouseEvent(event)) {
-                int cls = event.getClassification();
+                int cls = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                        ? event.getClassification() : MotionEvent.CLASSIFICATION_NONE;
                 if (cls == CLASSIFICATION_TWO_FINGER_SWIPE)
                     return handleTouchpadScroll(event);
                 if (cls == CLASSIFICATION_MULTI_FINGER_SWIPE || cls == CLASSIFICATION_PINCH)
@@ -2228,7 +2250,7 @@ public class MainActivity extends ComponentActivity
         String transform = mCapturedPointerTransform;
         if ("at".equals(transform)) {
             if ((source & InputDevice.SOURCE_TOUCHPAD) == InputDevice.SOURCE_TOUCHPAD) {
-                Display display = getDisplay();
+                Display display = getActivityDisplay();
                 int rotation = display != null ? display.getRotation() : Surface.ROTATION_0;
                 if (rotation == Surface.ROTATION_90)
                     transform = "cc";
