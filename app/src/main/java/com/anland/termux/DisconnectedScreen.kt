@@ -1,6 +1,7 @@
 package com.anland.termux
 
 import android.content.Context
+import android.os.Build
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -24,6 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,7 +46,12 @@ internal fun createDisconnectedScreen(
     // Handle taps outside the buttons instead of passing them to the desktop.
     isClickable = true
     setContent {
-        MaterialTheme(colorScheme = darkColorScheme()) {
+        val colorScheme = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+            dynamicDarkColorScheme(context)
+        else
+            darkColorScheme()
+
+        MaterialTheme(colorScheme = colorScheme) {
             Box(
                 modifier = Modifier.fillMaxSize()
                     .background(Color.Black)
