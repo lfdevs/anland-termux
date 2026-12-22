@@ -9,11 +9,9 @@ import android.content.res.Configuration;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.DashPathEffect;
-import android.graphics.Insets;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Typeface;
-import android.view.DisplayCutout;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -24,6 +22,10 @@ import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.Toast;
+
+import androidx.core.graphics.Insets;
+import androidx.core.view.DisplayCutoutCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -499,13 +501,13 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
         return Math.max(res, Math.round(20 * ctx.getResources().getDisplayMetrics().density));
     }
 
-    public void applySystemInsets(WindowInsets insets) {
+    public void applySystemInsets(WindowInsetsCompat insets) {
         if (insets != null) {
             Insets statusCutout = insets.getInsetsIgnoringVisibility(
-                    WindowInsets.Type.statusBars() | WindowInsets.Type.displayCutout());
+                    WindowInsetsCompat.Type.statusBars() | WindowInsetsCompat.Type.displayCutout());
             Insets nav = insets.getInsetsIgnoringVisibility(
-                    WindowInsets.Type.navigationBars());
-            DisplayCutout cutout = insets.getDisplayCutout();
+                    WindowInsetsCompat.Type.navigationBars());
+            DisplayCutoutCompat cutout = insets.getDisplayCutout();
             int cutoutTop = cutout != null ? cutout.getSafeInsetTop() : 0;
 
             mInsetTop = Math.max(getSystemStatusBarHeight(getContext()), Math.max(statusCutout.top, cutoutTop));
@@ -519,7 +521,7 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
 
     @Override
     public WindowInsets onApplyWindowInsets(WindowInsets insets) {
-        applySystemInsets(insets);
+        applySystemInsets(WindowInsetsCompat.toWindowInsetsCompat(insets, this));
         return super.onApplyWindowInsets(insets);
     }
 

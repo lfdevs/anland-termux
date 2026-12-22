@@ -211,11 +211,13 @@ scripts/startplasma-anland.sh
 Android Gradle Plugin 9.4.0
 Gradle 9.7.1
 Android NDK 29.0.14206865
-minSdk 30
+minSdk 28
 compileSdk 37
 compileSdkMinor 2
-targetSdk 37
+targetSdk 28 (standard), 37 (compatible)
 ```
+
+Standard APK 的目标 SDK 为 28，使其与 Termux 共享 `com.termux` 进程时采用相同的兼容性行为。Compatible APK 使用独立进程，目标 SDK 保持为 37。
 
 构建脚本：
 

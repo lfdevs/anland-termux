@@ -13,7 +13,7 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.content.res.Configuration
-import android.graphics.Rect
+import android.graphics.Point
 import android.net.Uri
 import android.os.Build
 import android.util.Log
@@ -1056,9 +1056,14 @@ private fun resolvePreset(activity: SettingsActivity, index: Int): Pair<Int, Int
 }
 
 private fun scaleScreen(activity: SettingsActivity, factor: Float): Pair<Int, Int> {
-    val bounds: Rect = activity.windowManager.maximumWindowMetrics.bounds
-    val longSide = maxOf(bounds.width(), bounds.height())
-    val shortSide = minOf(bounds.width(), bounds.height())
+    val size = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        val bounds = activity.windowManager.maximumWindowMetrics.bounds
+        Point(bounds.width(), bounds.height())
+    } else {
+        Point().also { activity.windowManager.defaultDisplay.getRealSize(it) }
+    }
+    val longSide = maxOf(size.x, size.y)
+    val shortSide = minOf(size.x, size.y)
     return ((longSide * factor).roundToInt() and -2) to ((shortSide * factor).roundToInt() and -2)
 }
 
