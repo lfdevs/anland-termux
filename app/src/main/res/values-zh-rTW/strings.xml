@@ -2,6 +2,10 @@
 <resources>
     <string name="settings_short_label">設定</string>
 
+    <string name="disconnected_title">未連線</string>
+    <string name="disconnected_help">說明</string>
+    <string name="disconnected_help_unavailable">沒有可開啟使用者指南的應用程式。</string>
+
     <!-- Titles / section headers -->
     <string name="settings_title">設定</string>
     <string name="section_soft_keyboard">軟鍵盤按鍵</string>

@@ -7,6 +7,7 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.PictureInPictureParams;
+import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -20,6 +21,7 @@ import android.content.SharedPreferences;
 import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
@@ -39,6 +41,7 @@ import android.view.Surface;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
@@ -56,6 +59,9 @@ public class MainActivity extends ComponentActivity
         implements SurfaceHolder.Callback, SystemIME.Host {
     private static final String TAG = "Anland";
     public static final String ACTION_EDIT_HUD = "com.anland.termux.action.EDIT_HUD";
+    private static final String USER_GUIDE_URL =
+            "https://github.com/lfdevs/anland-termux/blob/main/docs/user-guide.md";
+    private static final int CONNECTION_CHECK_INTERVAL_MS = 200;
 
     private SurfaceView surfaceView;
     private boolean surfaceReady = false;
@@ -129,6 +135,14 @@ public class MainActivity extends ComponentActivity
     private int mBarHeight = 0;   // extra-keys bar height in px
     private ExtraKeysBar extraKeysBar;
     private FrameLayout mRoot;    // content root, host of the extra-keys bar
+    private View mDisconnectedScreen;
+    // Check the existing native connection flag only while the activity is resumed.
+    private final Runnable mCheckConnection = new Runnable() {
+        @Override public void run() {
+            updateDisconnectedScreen();
+            mRoot.postDelayed(this, CONNECTION_CHECK_INTERVAL_MS);
+        }
+    };
     private HudOverlayView mHudOverlay;
     private boolean mHudEditorRequested;
     private boolean mConsumeHudEditorBackUp;
@@ -420,10 +434,26 @@ public class MainActivity extends ComponentActivity
                 FrameLayout.LayoutParams.MATCH_PARENT));
         setHudOverlayVisible(getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
                 .getBoolean(KEY_USE_HUD_OVERLAY, false));
-        setContentView(root);
+
+        // Keep the SurfaceView alive and sized for the native connection loop.
+        // A separate layer keeps desktop overlays below the launch screen.
+        FrameLayout content = new FrameLayout(this);
+        content.addView(root, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        mDisconnectedScreen = DisconnectedScreenKt.createDisconnectedScreen(this,
+                () -> startActivity(new Intent(this, SettingsActivity.class)),
+                this::openUserGuide,
+                this::finish);
+        mDisconnectedScreen.setVisibility(View.GONE);
+        content.addView(mDisconnectedScreen, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        setContentView(content);
+        setupCursorHiding();
+        updateDisconnectedScreen();
         // Establish a focused descendant after attachment so the DecorView routes
         // input through the surface even while the extra-keys bar is hidden.
-        surfaceView.requestFocus();
+        if (!isShowingDisconnectedScreen())
+            surfaceView.requestFocus();
         surfaceView.getHolder().addCallback(this);
 
         root.setOnApplyWindowInsetsListener((v, insets) -> {
@@ -447,7 +477,6 @@ public class MainActivity extends ComponentActivity
         });
 
         setupFullscreen();
-        setupCursorHiding();
 
         // ===== 加载触摸板设置 =====
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
@@ -455,6 +484,42 @@ public class MainActivity extends ComponentActivity
         virtualTouchpad = new VirtualTouchpad(this);
         virtualTouchpad.setAccelStrength(prefs.getFloat(KEY_MOUSE_ACCEL, 1.0f));
         reloadPointerCapturePreferences();
+    }
+
+    private void openUserGuide() {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(USER_GUIDE_URL)));
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, R.string.disconnected_help_unavailable, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private boolean isShowingDisconnectedScreen() {
+        return mDisconnectedScreen != null && mDisconnectedScreen.getVisibility() == View.VISIBLE;
+    }
+
+    private void updateDisconnectedScreen() {
+        boolean show = !isHudEditing() && !isInPictureInPictureMode() && !Native.nativeIsConnected();
+        if (show == isShowingDisconnectedScreen()) return;
+
+        mDisconnectedScreen.setVisibility(show ? View.VISIBLE : View.GONE);
+        mRoot.setImportantForAccessibility(show
+                ? View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                : View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        mRoot.setDescendantFocusability(show
+                ? ViewGroup.FOCUS_BLOCK_DESCENDANTS : ViewGroup.FOCUS_BEFORE_DESCENDANTS);
+        if (show) {
+            if (surfaceView.hasPointerCapture()) surfaceView.releasePointerCapture();
+            systemIme.releaseHiddenInput();
+            WindowInsetsController controller = getWindow().getInsetsController();
+            if (controller != null) controller.hide(WindowInsets.Type.ime());
+            mRoot.clearFocus();
+            surfaceView.setPointerIcon(null);
+        } else {
+            setupCursorHiding();
+            if (!isHudEditing() && !isInPictureInPictureMode()) surfaceView.requestFocus();
+        }
+        KeyInterceptor.recheck();
     }
 
     @Override
@@ -484,6 +549,7 @@ public class MainActivity extends ComponentActivity
         mHudOverlay.loadProfile();
         mHudOverlay.setEditMode(true);
         mHudOverlay.bringToFront();
+        updateDisconnectedScreen();
     }
 
     private void finishHudEditing() {
@@ -491,6 +557,7 @@ public class MainActivity extends ComponentActivity
         getIntent().setAction(Intent.ACTION_MAIN);
         refreshHudOverlay();
         setExtraKeysBarVisible(shouldShowBar(systemIme.isImeVisible()));
+        updateDisconnectedScreen();
         startActivity(new Intent(this, SettingsActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_NO_USER_ACTION));
     }
@@ -800,6 +867,7 @@ public class MainActivity extends ComponentActivity
         isTouchpadMode = prefs.getBoolean(KEY_TOUCHPAD_MODE, false);
         virtualTouchpad.setAccelStrength(prefs.getFloat(KEY_MOUSE_ACCEL, 1.0f));
         reloadPointerCapturePreferences();
+        mCheckConnection.run();
     }
 
     private void applyScreenOrientation() {
@@ -948,6 +1016,7 @@ public class MainActivity extends ComponentActivity
     @Override
     protected void onPause() {
         super.onPause();
+        mRoot.removeCallbacks(mCheckConnection);
         if (surfaceView.hasPointerCapture())
             surfaceView.releasePointerCapture();
         releaseAllMouseButtons();
@@ -973,7 +1042,7 @@ public class MainActivity extends ComponentActivity
     @Override
     protected void onUserLeaveHint() {
         super.onUserLeaveHint();
-        if (isHudEditing()) return;
+        if (isHudEditing() || isShowingDisconnectedScreen()) return;
         boolean pipEnabled = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
             .getBoolean(KEY_PIP_MODE, false);
         if (pipEnabled
@@ -1006,6 +1075,7 @@ public class MainActivity extends ComponentActivity
             }
             mVirtualKeyboardVisibleBeforePip = false;
         }
+        updateDisconnectedScreen();
     }
 
     @Override
@@ -1346,6 +1416,7 @@ public class MainActivity extends ComponentActivity
     @Override
     public boolean onTouchEvent(MotionEvent event) {
         if (isHudEditing()) return true;
+        if (isShowingDisconnectedScreen()) return super.onTouchEvent(event);
         if (event.getActionMasked() == MotionEvent.ACTION_DOWN && !surfaceView.isFocused())
             surfaceView.requestFocus();
         if (event.getActionMasked() == MotionEvent.ACTION_UP && mPointerCaptureEnabled)
@@ -1379,7 +1450,8 @@ public class MainActivity extends ComponentActivity
 
     @Override
     public boolean onGenericMotionEvent(MotionEvent event) {
-        if (isHudEditing()) return super.onGenericMotionEvent(event);
+        if (isHudEditing() || isShowingDisconnectedScreen())
+            return super.onGenericMotionEvent(event);
         if (isMouseEvent(event)) {
             int action = event.getActionMasked();
             if (action == MotionEvent.ACTION_HOVER_MOVE) {
@@ -1425,6 +1497,7 @@ public class MainActivity extends ComponentActivity
             }
             return super.onKeyDown(keyCode, event);
         }
+        if (isShowingDisconnectedScreen()) return super.onKeyDown(keyCode, event);
         if (keyCode == KeyEvent.KEYCODE_BACK) mConsumeHudEditorBackUp = false;
         if (handleSoftKeyboardToggleKey(event))
             return true;
@@ -1464,7 +1537,7 @@ public class MainActivity extends ComponentActivity
     // Called from KeyInterceptor (accessibility service) to handle keys that
     // the normal onKeyDown/onKeyUp might miss (e.g. Fn combos).
     public boolean handleAccessibilityKey(KeyEvent event) {
-        if (isHudEditing()) return false;
+        if (isHudEditing() || isShowingDisconnectedScreen()) return false;
         // Leave Android/DeX Win-key shortcuts outside the interception path.
         if (getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
                 .getBoolean(KEY_FILTER_OUT_WIN_KEY, false)
@@ -1547,7 +1620,8 @@ public class MainActivity extends ComponentActivity
     }
 
     public boolean isAccessibilityInterceptEnabled() {
-        return hasWindowFocus() && !isHudEditing() && !mAccessibilityCaptureReleased;
+        return hasWindowFocus() && !isHudEditing() && !isShowingDisconnectedScreen()
+                && !mAccessibilityCaptureReleased;
     }
 
     @Override
@@ -1557,6 +1631,7 @@ public class MainActivity extends ComponentActivity
             return true;
         }
         if (isHudEditing()) return keyCode == KeyEvent.KEYCODE_BACK || super.onKeyUp(keyCode, event);
+        if (isShowingDisconnectedScreen()) return super.onKeyUp(keyCode, event);
         if (handleSoftKeyboardToggleKey(event))
             return true;
 
