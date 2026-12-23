@@ -4,7 +4,7 @@
 
 ---
 
-本文将逐步介绍 [Anland: Termux](https://github.com/lfdevs/anland-termux) 的下载、安装和使用方法。
+本文将逐步介绍 [Anland: Termux](https://github.com/lfdevs/anland-termux) 的安装和使用方法。
 
 ## 前提
 
@@ -22,43 +22,14 @@ Anland: Termux 提供两种显示 APK，请按已安装的 Termux App 来源选�
 echo $TERMUX_APP__APK_RELEASE
 ```
 
-## 下载
-
-在[最新的 Release 说明](https://github.com/lfdevs/anland-termux/releases/latest) 中，我们重点关注“文件列表”一节。以下是一个示例：
-
-| Item | Filename |
-| :---: | --- |
-| Android Display App (Standard) | `AnlandTermux-5.13.3.apk` |
-| Android Display App (Compatible) | `AnlandTermux-5.13.3-compatible.apk` |
-| Termux Daemon | `anland_5.13.3_aarch64.deb` |
-
-| | XWayland | KWin | Weston | Mutter |
-| :---: | --- | --- | --- | --- |
-| Termux Native | `xwayland_24.1.12-2_aarch64.deb` | `kwin-anland_6.7.4_aarch64.deb` | `weston_14.0.2-3_aarch64.deb` | `mutter_gnome_49.3_aarch64.zip` |
-| Ubuntu 26.04 | `xwayland_24.1.10-91_arm64.deb` | `kwin_anland-5.13-4_6.6.4-0ubuntu95.zip` | `weston_anland-5.13-ubuntu-14.0.2-92.zip` | `mutter_anland-5.13-50.1-0ubuntu91.zip` |
-| Debian 13 | `xwayland_24.1.6-91_arm64.deb` | `kwin_anland-5.13-debian-4_6.3.6-95.zip` | `weston_anland-5.13-debian-14.0.2-92.zip` | `mutter_anland-5.13-debian-48.7-91.zip` |
-
-“Android Display App”和“Termux Daemon”是必需的。请先按上表选择显示 APK，再根据实际运行环境选择“XWayland”、“KWin”、“Weston”和“Mutter”的版本。
-
-<details>
-<summary>示例</summary>
-
-例如，在 Debian 13 的 PRoot 容器中使用 F-Droid Termux 运行 Anland: Termux 和 KDE Plasma，需要下载 `AnlandTermux-5.13.3-compatible.apk`、`anland_5.13.3_aarch64.deb`、`xwayland_24.1.6-91_arm64.deb` 和 `kwin_anland-5.13-debian-4_6.3.6-95.zip` 四个文件。
-
-又如，在 Ubuntu 26.04 的 Chroot 容器中使用 GitHub Termux 运行 Anland: Termux 和 Weston，需要下载 `AnlandTermux-5.13.3.apk`、`anland_5.13.3_aarch64.deb`、`xwayland_24.1.10-91_arm64.deb` 和 `weston_anland-5.13-ubuntu-14.0.2-92.zip` 四个文件。
-
-再如，在 Termux 原生环境使用 GitHub Termux 运行 Anland: Termux 和 GNOME，需要下载 `AnlandTermux-5.13.3.apk`、`anland_5.13.3_aarch64.deb`、`xwayland_24.1.12-2_aarch64.deb` 和 `mutter_gnome_49.3_aarch64.zip` 四个文件。
-
-</details>
-
 ## 安装
 
-1. 在 Android 安装显示应用：GitHub Termux 使用 `AnlandTermux-5.13.3.apk`，F-Droid Termux 使用 `AnlandTermux-5.13.3-compatible.apk`。安装完成后，可以**长按应用图标**，进入设置界面，按照你的偏好调整各项设置。
+1. 在[最新的 Release](https://github.com/lfdevs/anland-termux/releases/latest) 下载并安装显示应用：GitHub Termux 使用 `AnlandTermux-*.apk`，F-Droid Termux 使用 `AnlandTermux-*-compatible.apk`。安装完成后，可以**长按应用图标**，进入设置界面，按照你的偏好调整各项设置。
 
-2. 在 Termux 安装守护程序，如 `anland_5.13.3_aarch64.deb`。
+2. 在 Termux 安装守护程序。
 
    ```sh
-   pkg reinstall ./anland_5.13.3_aarch64.deb
+   pkg install tur-repo && pkg install anland
    ```
 
 > [!TIP]
@@ -72,9 +43,9 @@ echo $TERMUX_APP__APK_RELEASE
 > pkg install proot-distro
 > proot-distro clear-cache # 清除缓存以保证拉取最新镜像
 > # 使用 Debian 13 的 KDE Plasma：
-> proot-distro install ghcr.io/lfdevs/debian:trixie-anland-plasma --name debian-anland
+> proot-distro install ghcr.io/lfdevs/debian:trixie-anland-plasma --name debian-anland-plasma
 > # 使用 Ubuntu 26.04 的 KDE Plasma：
-> proot-distro install ghcr.io/lfdevs/ubuntu:resolute-anland-plasma --name ubuntu-anland
+> proot-distro install ghcr.io/lfdevs/ubuntu:resolute-anland-plasma --name ubuntu-anland-plasma
 > # 使用 Debian 13 的 Weston：
 > proot-distro install ghcr.io/lfdevs/debian:trixie-anland-weston --name debian-anland-weston
 > # 使用 Ubuntu 26.04 的 Weston：
@@ -89,13 +60,11 @@ echo $TERMUX_APP__APK_RELEASE
 >
 > ```sh
 > # 启动守护程序：
-> killall anland > /dev/null 2>&1; anland > /dev/null 2>&1 &
-> # Compatible APK 需要额外运行 Binder 桥：
-> pkill -f anland-compatible; anland-compatible < /dev/null &
+> anland > /dev/null 2>&1 &
 > # 使用 Debian 13 的 KDE Plasma：
-> proot-distro login debian-anland --shared-tmp -- bash -c "startplasma-anland"
+> proot-distro login debian-anland-plasma --shared-tmp -- bash -c "startplasma-anland"
 > # 使用 Ubuntu 26.04 的 KDE Plasma：
-> proot-distro login ubuntu-anland --shared-tmp -- bash -c "startplasma-anland"
+> proot-distro login ubuntu-anland-plasma --shared-tmp -- bash -c "startplasma-anland"
 > # 使用 Debian 13 的 Weston：
 > proot-distro login debian-anland-weston --shared-tmp -- bash -c "ANLAND_WESTON_SCALE=2 startweston-anland"
 > # 使用 Ubuntu 26.04 的 Weston：
@@ -108,109 +77,126 @@ echo $TERMUX_APP__APK_RELEASE
 >
 > </details>
 
-3. 在实际运行环境中完成 KDE Plasma、Weston 或 GNOME 的安装后，使用软件包管理器安装本项目的 XWayland，然后根据你的需要安装本项目的 KWin、Weston 或 Mutter。**如果是 `.zip` 格式的压缩包，则需要先解压才能得到实际的安装包。**
+3. 在实际运行环境中按照该文档的说明添加 Anland: Termux 的 APT 软件包仓库并**设置优先级**：<https://github.com/lfdevs/anland-termux-package-repository/blob/main/README.md>
+
+4. 在实际运行环境中完成 KDE Plasma、Weston 或 GNOME 的安装后，使用软件包管理器安装本项目的 XWayland，然后根据你的需要安装本项目的 KWin（对应 KDE Plasma）、Weston 或 Mutter（对应 GNOME）。
 
    <details>
-   <summary>示例</summary>
+   <summary>对于 Termux Native</summary>
 
-   比如，在 Termux Native 中安装 XWayland 和 KWin：
+   安装 XWayland：
 
    ```sh
-   pkg reinstall ./xwayland_24.1.12-2_aarch64.deb ./kwin-anland_6.7.4_aarch64.deb
+   pkg reinstall xwayland
    ```
 
-   又如，在 Termux Native 中安装 XWayland 和 Mutter：
+   安装 KWin：
 
    ```sh
-   pkg reinstall ./xwayland_24.1.12-2_aarch64.deb
-   unzip mutter_gnome_49.3_aarch64.zip -d gnome-debs-install/
-   pkg reinstall ./gnome-debs-install/*.deb
-   rm -rf gnome-debs-install/
+   pkg reinstall kwin
    ```
 
-   又如，在 Debian 13 容器中安装 XWayland 和 KWin：
+   > [!NOTE]
+   > 在 Termux Native 中运行 KDE Plasma Wayland，还需额外安装修改版的 LayerShellQt（修复了鼠标右键导致崩溃的问题）：<https://github.com/lfdevs/termux-packages/releases/tag/layer-shell-qt_6.8.0%2Breally6.7.5-1>
+
+   安装 Weston：
 
    ```sh
-   sudo apt reinstall ./xwayland_24.1.6-91_arm64.deb
-   unzip kwin_anland-5.13-debian-4_6.3.6-95.zip -d kwin-debs-install/
-   sudo apt reinstall ./kwin-debs-install/*.deb
-   rm -rf kwin-debs-install/
+   pkg reinstall weston
    ```
 
-   再如，在 Ubuntu 26.04 容器中安装 XWayland 和 Weston：
+   安装 Mutter：
 
    ```sh
-   sudo apt reinstall ./xwayland_24.1.10-91_arm64.deb
-   unzip weston_anland-5.13-ubuntu-14.0.2-92.zip -d weston-debs-install/
-   sudo apt reinstall ./weston-debs-install/*.deb
-   rm -rf weston-debs-install/
+   pkg reinstall mutter
+   ```
+
+   > [!NOTE]
+   > 因为目前 GNOME 还没有合并到 Termux 官方软件包仓库，所以在 Termux Native 中运行命令 `pkg install gnome` 可直接安装本项目维护的 GNOME 基础组件（包括 Mutter）。
+
+   </details>
+
+   <details>
+   <summary>对于 Debian 13 容器</summary>
+
+   安装 XWayland：
+
+   ```sh
+   sudo apt reinstall xwayland
+   ```
+
+   安装 KWin：
+
+   ```sh
+   sudo apt reinstall kwin-common kwin-data kwin-wayland libkwin6
+   ```
+
+   安装 Weston：
+
+   ```sh
+   sudo apt reinstall libweston-14-0 weston
+   ```
+
+   安装 Mutter：
+
+   ```sh
+   sudo apt reinstall gir1.2-mutter-16 libmutter-16-0 mutter-common-bin mutter-common
+   ```
+
+   </details>
+
+   <details>
+   <summary>对于 Ubuntu 26.04 容器</summary>
+
+   安装 XWayland：
+
+   ```sh
+   sudo apt reinstall xwayland
+   ```
+
+   安装 KWin：
+
+   ```sh
+   sudo apt reinstall kwin-common kwin-data kwin-wayland libkwin6
+   ```
+
+   安装 Weston：
+
+   ```sh
+   sudo apt reinstall libweston-14-0 weston
+   ```
+
+   安装 Mutter：
+
+   ```sh
+   sudo apt reinstall gir1.2-mutter-18 libmutter-18-0 mutter-common-bin mutter-common
    ```
 
    </details>
 
 > [!NOTE]
->
-> * 建议额外安装 [Termux API](https://github.com/termux/termux-api)，它将提高在 Termux Native 和 PRoot 容器中运行桌面的稳定性。
-> * 在 Termux Native 中运行 KDE Plasma Wayland，还需额外安装修改版的 LayerShellQt：<https://github.com/lfdevs/termux-packages/releases/tag/layer-shell-qt_6.7.5-1>
+> 建议额外安装 [Termux API](https://github.com/termux/termux-api)，它将提高在 Termux Native 和 PRoot 容器中运行桌面的稳定性。
 
-4. 在实际运行环境中安装 Freedreno (KGSL) 驱动。
+5. 在实际运行环境中安装 Freedreno (KGSL) 驱动。
 
    对于 Termux Native：`pkg install tur-repo && pkg install mfac-mesa mfac-mesa-global`
 
    对于 Linux 容器，请按照该页面的说明进行安装：<https://github.com/lfdevs/mesa-for-android-container/releases/latest>
-  
-5. 锁定 XWayland、KWin、Weston、Mutter 和 Mesa 等软件包的版本，避免其受到更新的影响。
 
-   比如在 Termux Native 中：
+6. 如果是 Debian 13 或 Ubuntu 26.04 容器，建议锁定 Mesa 软件包的版本，避免其受到更新的影响。
 
    ```sh
-   apt-mark hold xwayland weston layer-shell-qt mutter libical spidermonkey
+   sudo apt-mark hold libegl-mesa0 libgbm1 libgl1-mesa-dri libglx-mesa0 mesa-libgallium mesa-vulkan-drivers
    ```
 
-   又如在 Debian 13 或 Ubuntu 26.04 容器中：
-
-   ```sh
-   sudo apt-mark hold xwayland libegl-mesa0 libgbm1 libgl1-mesa-dri libglx-mesa0 mesa-libgallium mesa-vulkan-drivers weston libweston-* kwin-common kwin-data kwin-wayland libkwin6 gir1.2-mutter-* libmutter-* mutter mutter-common mutter-common-bin
-   ```
-
-> [!TIP]
-> 上述方法会在每次手动安装/更新相关的软件包时自动解除版本锁定。如需“一劳永逸”，可以添加软件包管理器的配置文件。
->
-> <details>
-> <summary>对于 Termux Native</summary>
->
-> 添加文件 `$PREFIX/etc/apt/preferences.d/hold-anland-package`：
->
-> ```text
-> Package: xwayland weston layer-shell-qt mutter libical spidermonkey
-> Pin: release *
-> Pin-Priority: -1
-> ```
->
-> </details>
-> <details>
-> <summary>对于 Debian 13 或 Ubuntu 26.04</summary>
->
-> 添加文件 `/etc/apt/preferences.d/hold-anland-package`：
->
-> ```text
-> Package: xwayland libegl-mesa0 libgbm1 libgl1-mesa-dri libglx-mesa0 mesa-libgallium mesa-vulkan-drivers weston libweston-* kwin-common kwin-data kwin-wayland libkwin6 gir1.2-mutter-* libmutter-* mutter mutter-common mutter-common-bin
-> Pin: release *
-> Pin-Priority: -1
-> ```
->
-> </details>
->
-> 如果后续遇到安装或更新其他软件包失败的问题，可以执行 `apt-mark unhold <包名>` 命令并删除 `hold-anland-package` 配置文件以解除版本锁定。
+   如果后续遇到安装或更新其他软件包失败的问题，可以执行 `sudo apt-mark unhold <包名>` 命令以解除版本锁定。
 
 ## 使用
 
 1. 在 Termux 启动守护程序：
 
    ```sh
-   killall anland > /dev/null 2>&1; anland > /dev/null 2>&1 &
-   # Compatible APK 需要额外运行 Binder 桥：
-   pkill -f anland-compatible; anland-compatible < /dev/null &
+   anland > /dev/null 2>&1 &
    ```
 
 2. 如果实际运行环境是 Linux 容器的话，需要将 Termux 的 `$TMPDIR/anland` 目录绑定挂载到容器内部的 `/tmp/anland`。
@@ -254,7 +240,7 @@ echo $TERMUX_APP__APK_RELEASE
 
 > [!TIP]
 >
-> * 如果桌面黑屏的话，可以尝试先打开“Anland Termux”应用并将其放在后台，然后再运行一键脚本。
+> * 如果“Anland Termux”应用提示“未连接”，可以尝试先打开“Anland Termux”应用并将其放在后台，然后再运行一键脚本。
 > * 如果使用一键脚本无法进入 KDE Plasma 桌面或者桌面会话容易崩溃的话，则可以根据实际运行环境使用以下的命令手动启动桌面会话。**请留意命令中的注释，根据实际情况进行选择。** 目前以下命令的限制是无法启动 PipeWire 音频服务，还需要在“Anland Termux”应用的设置里**关闭麦克风和摄像头的转发** 。
 >
 >   <details>

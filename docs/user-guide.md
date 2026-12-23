@@ -4,7 +4,7 @@
 
 ---
 
-This guide walks you through downloading, installing, and using [Anland: Termux](https://github.com/lfdevs/anland-termux).
+This guide walks you through installing and using [Anland: Termux](https://github.com/lfdevs/anland-termux).
 
 ## Prerequisites
 
@@ -22,43 +22,14 @@ The two APKs use the same application ID and versionCode, so they cannot be inst
 echo $TERMUX_APP__APK_RELEASE
 ```
 
-## Download
-
-In the [latest release notes](https://github.com/lfdevs/anland-termux/releases/latest), focus on the “File List” section. For example:
-
-| Item | Filename |
-| :---: | --- |
-| Android Display App (Standard) | `AnlandTermux-5.13.3.apk` |
-| Android Display App (Compatible) | `AnlandTermux-5.13.3-compatible.apk` |
-| Termux Daemon | `anland_5.13.3_aarch64.deb` |
-
-| | XWayland | KWin | Weston | Mutter |
-| :---: | --- | --- | --- | --- |
-| Termux Native | `xwayland_24.1.12-2_aarch64.deb` | `kwin-anland_6.7.4_aarch64.deb` | `weston_14.0.2-3_aarch64.deb` | `mutter_gnome_49.3_aarch64.zip` |
-| Ubuntu 26.04 | `xwayland_24.1.10-91_arm64.deb` | `kwin_anland-5.13-4_6.6.4-0ubuntu95.zip` | `weston_anland-5.13-ubuntu-14.0.2-92.zip` | `mutter_anland-5.13-50.1-0ubuntu91.zip` |
-| Debian 13 | `xwayland_24.1.6-91_arm64.deb` | `kwin_anland-5.13-debian-4_6.3.6-95.zip` | `weston_anland-5.13-debian-14.0.2-92.zip` | `mutter_anland-5.13-debian-48.7-91.zip` |
-
-The Android Display App and Termux Daemon are required. Choose the display APK according to the table above, then choose the XWayland, KWin, Weston, and Mutter versions that match your runtime environment.
-
-<details>
-<summary>Examples</summary>
-
-For example, to run Anland: Termux with KDE Plasma in a Debian 13 PRoot container using F-Droid Termux, download these four files: `AnlandTermux-5.13.3-compatible.apk`, `anland_5.13.3_aarch64.deb`, `xwayland_24.1.6-91_arm64.deb`, and `kwin_anland-5.13-debian-4_6.3.6-95.zip`.
-
-Or, to run Anland: Termux with Weston in an Ubuntu 26.04 Chroot container using the GitHub Termux release, download these four files: `AnlandTermux-5.13.3.apk`, `anland_5.13.3_aarch64.deb`, `xwayland_24.1.10-91_arm64.deb`, and `weston_anland-5.13-ubuntu-14.0.2-92.zip`.
-
-Or, to run Anland: Termux with GNOME in Termux Native using the GitHub Termux release, download `AnlandTermux-5.13.3.apk`, `anland_5.13.3_aarch64.deb`, `xwayland_24.1.12-2_aarch64.deb`, and `mutter_gnome_49.3_aarch64.zip`.
-
-</details>
-
 ## Installation
 
-1. Install the display app on Android: use `AnlandTermux-5.13.3.apk` with GitHub Termux, or `AnlandTermux-5.13.3-compatible.apk` with F-Droid Termux. After installation, **long-press the app icon** to open its settings interface and adjust the settings to your preferences.
+1. Use `AnlandTermux-*.apk` with GitHub Termux or `AnlandTermux-*-compatible.apk` with F-Droid Termux. Download and install the matching display APK from the [latest release](https://github.com/lfdevs/anland-termux/releases/latest). After installation, **long-press the app icon** to open settings and adjust them to your preferences.
 
-2. Install the daemon in Termux, such as `anland_5.13.3_aarch64.deb`.
+2. Install the daemon in Termux.
 
    ```sh
-   pkg reinstall ./anland_5.13.3_aarch64.deb
+   pkg install tur-repo && pkg install anland
    ```
 
 > [!TIP]
@@ -72,9 +43,9 @@ Or, to run Anland: Termux with GNOME in Termux Native using the GitHub Termux re
 > pkg install proot-distro
 > proot-distro clear-cache # Clear the cache to ensure the latest image is downloaded
 > # Debian 13 with KDE Plasma:
-> proot-distro install ghcr.io/lfdevs/debian:trixie-anland-plasma --name debian-anland
+> proot-distro install ghcr.io/lfdevs/debian:trixie-anland-plasma --name debian-anland-plasma
 > # Ubuntu 26.04 with KDE Plasma:
-> proot-distro install ghcr.io/lfdevs/ubuntu:resolute-anland-plasma --name ubuntu-anland
+> proot-distro install ghcr.io/lfdevs/ubuntu:resolute-anland-plasma --name ubuntu-anland-plasma
 > # Debian 13 with Weston:
 > proot-distro install ghcr.io/lfdevs/debian:trixie-anland-weston --name debian-anland-weston
 > # Ubuntu 26.04 with Weston:
@@ -89,13 +60,11 @@ Or, to run Anland: Termux with GNOME in Termux Native using the GitHub Termux re
 >
 > ```sh
 > # Start the daemon:
-> killall anland > /dev/null 2>&1; anland > /dev/null 2>&1 &
-> # The compatible APK also requires the Binder bridge:
-> pkill -f anland-compatible; anland-compatible < /dev/null &
+> anland > /dev/null 2>&1 &
 > # Debian 13 with KDE Plasma:
-> proot-distro login debian-anland --shared-tmp -- bash -c "startplasma-anland"
+> proot-distro login debian-anland-plasma --shared-tmp -- bash -c "startplasma-anland"
 > # Ubuntu 26.04 with KDE Plasma:
-> proot-distro login ubuntu-anland --shared-tmp -- bash -c "startplasma-anland"
+> proot-distro login ubuntu-anland-plasma --shared-tmp -- bash -c "startplasma-anland"
 > # Debian 13 with Weston:
 > proot-distro login debian-anland-weston --shared-tmp -- bash -c "ANLAND_WESTON_SCALE=2 startweston-anland"
 > # Ubuntu 26.04 with Weston:
@@ -108,118 +77,126 @@ Or, to run Anland: Termux with GNOME in Termux Native using the GitHub Termux re
 >
 > </details>
 
-3. After installing KDE Plasma, Weston, or GNOME in your runtime environment, install this project’s XWayland through its package manager, then install this project’s KWin, Weston, or Mutter as needed. **If a file is a `.zip` archive, extract it first to obtain the actual installation packages.**
+3. In your runtime environment, add the Anland: Termux APT repository and **set its priority** by following this instructions: <https://github.com/lfdevs/anland-termux-package-repository/blob/main/README.md>.
+
+4. After installing KDE Plasma, Weston, or GNOME in your runtime environment, use its package manager to install this project’s XWayland. Then install this project’s KWin (for KDE Plasma), Weston, or Mutter (for GNOME) as needed.
 
    <details>
-   <summary>Examples</summary>
+   <summary>For Termux Native</summary>
 
-   For example, to install XWayland and KWin in Termux Native:
+   Install XWayland.
 
    ```sh
-   pkg reinstall ./xwayland_24.1.12-2_aarch64.deb ./kwin-anland_6.7.4_aarch64.deb
+   pkg reinstall xwayland
    ```
 
-   Or, to install XWayland and Mutter in Termux Native:
+   Install KWin.
 
    ```sh
-   pkg reinstall ./xwayland_24.1.12-2_aarch64.deb
-   unzip mutter_gnome_49.3_aarch64.zip -d gnome-debs-install/
-   pkg reinstall ./gnome-debs-install/*.deb
-   rm -rf gnome-debs-install/
+   pkg reinstall kwin
    ```
 
-   Or, to install XWayland and KWin in a Debian 13 container:
+   > [!NOTE]
+   > KDE Plasma Wayland on Termux Native also requires the modified LayerShellQt package which fixes a crash when right-clicking: <https://github.com/lfdevs/termux-packages/releases/tag/layer-shell-qt_6.8.0%2Breally6.7.5-1>
+
+   Install Weston.
 
    ```sh
-   sudo apt reinstall ./xwayland_24.1.6-91_arm64.deb
-   unzip kwin_anland-5.13-debian-4_6.3.6-95.zip -d kwin-debs-install/
-   sudo apt reinstall ./kwin-debs-install/*.deb
-   rm -rf kwin-debs-install/
+   pkg reinstall weston
    ```
 
-   Or, to install XWayland and Weston in an Ubuntu 26.04 container:
+   Install Mutter.
 
    ```sh
-   sudo apt reinstall ./xwayland_24.1.10-91_arm64.deb
-   unzip weston_anland-5.13-ubuntu-14.0.2-92.zip -d weston-debs-install/
-   sudo apt reinstall ./weston-debs-install/*.deb
-   rm -rf weston-debs-install/
+   pkg reinstall mutter
    ```
 
-   Or, to install XWayland and Mutter in a Debian 13 container:
+   > [!NOTE]
+   > GNOME has not yet to enter the official Termux package repository. On Termux Native, run `pkg install gnome` to install the core GNOME components that this project maintains, including Mutter.
+
+   </details>
+
+   <details>
+   <summary>For Debian 13 containers</summary>
+
+   Install XWayland.
 
    ```sh
-   sudo apt reinstall ./xwayland_24.1.6-91_arm64.deb
-   unzip mutter_anland-5.13-debian-48.7-91.zip -d mutter-debs-install/
-   sudo apt reinstall ./mutter-debs-install/*.deb
-   rm -rf mutter-debs-install/
+   sudo apt reinstall xwayland
+   ```
+
+   Install KWin.
+
+   ```sh
+   sudo apt reinstall kwin-common kwin-data kwin-wayland libkwin6
+   ```
+
+   Install Weston.
+
+   ```sh
+   sudo apt reinstall libweston-14-0 weston
+   ```
+
+   Install Mutter.
+
+   ```sh
+   sudo apt reinstall gir1.2-mutter-16 libmutter-16-0 mutter-common-bin mutter-common
+   ```
+
+   </details>
+
+   <details>
+   <summary>For Ubuntu 26.04 containers</summary>
+
+   Install XWayland.
+
+   ```sh
+   sudo apt reinstall xwayland
+   ```
+
+   Install KWin.
+
+   ```sh
+   sudo apt reinstall kwin-common kwin-data kwin-wayland libkwin6
+   ```
+
+   Install Weston.
+
+   ```sh
+   sudo apt reinstall libweston-14-0 weston
+   ```
+
+   Install Mutter.
+
+   ```sh
+   sudo apt reinstall gir1.2-mutter-18 libmutter-18-0 mutter-common-bin mutter-common
    ```
 
    </details>
 
 > [!NOTE]
->
-> * Installing [Termux:API](https://github.com/termux/termux-api) is recommended; it improves desktop stability in Termux Native and PRoot containers.
-> * When running KDE Plasma Wayland in Termux Native, you must also install the modified LayerShellQt package: <https://github.com/lfdevs/termux-packages/releases/tag/layer-shell-qt_6.7.5-1>
+> To improve desktop stability in Termux Native and PRoot containers, we recommend installing [Termux:API](https://github.com/termux/termux-api).
 
-4. Install the Freedreno (KGSL) driver in your runtime environment.
+5. Install the Freedreno (KGSL) driver in your runtime environment.
 
-   For Termux Native: `pkg install tur-repo && pkg install mfac-mesa mfac-mesa-global`
+   On Termux Native, run `pkg install tur-repo && pkg install mfac-mesa mfac-mesa-global`.
 
-   For Linux containers, follow the instructions on this page: <https://github.com/lfdevs/mesa-for-android-container/releases/latest>
+   For Linux containers, follow the [Mesa installation instructions](https://github.com/lfdevs/mesa-for-android-container/releases/latest).
 
-5. Hold the XWayland, KWin, Weston, Mutter, and Mesa packages to prevent them from being affected by updates.
-
-   For example, in Termux Native:
+6. In Debian 13 or Ubuntu 26.04 containers, we recommend putting the Mesa packages on hold to prevent them from being affected by system updates.
 
    ```sh
-   apt-mark hold xwayland weston layer-shell-qt mutter libical spidermonkey
+   sudo apt-mark hold libegl-mesa0 libgbm1 libgl1-mesa-dri libglx-mesa0 mesa-libgallium mesa-vulkan-drivers
    ```
 
-   Or in Debian 13 or Ubuntu 26.04 containers:
-
-   ```sh
-   sudo apt-mark hold xwayland libegl-mesa0 libgbm1 libgl1-mesa-dri libglx-mesa0 mesa-libgallium mesa-vulkan-drivers weston libweston-* kwin-common kwin-data kwin-wayland libkwin6 gir1.2-mutter-* libmutter-* mutter mutter-common mutter-common-bin
-   ```
-
-> [!TIP]
-> The method above automatically removes the version lock whenever you manually install or update a related package. To make it permanent, add a package-manager configuration file.
->
-> <details>
-> <summary>For Termux Native</summary>
->
-> Create `$PREFIX/etc/apt/preferences.d/hold-anland-package`:
->
-> ```text
-> Package: xwayland weston layer-shell-qt mutter libical spidermonkey
-> Pin: release *
-> Pin-Priority: -1
-> ```
->
-> </details>
-> <details>
-> <summary>For Debian 13 or Ubuntu 26.04</summary>
->
-> Create `/etc/apt/preferences.d/hold-anland-package`:
->
-> ```text
-> Package: xwayland libegl-mesa0 libgbm1 libgl1-mesa-dri libglx-mesa0 mesa-libgallium mesa-vulkan-drivers weston libweston-* kwin-common kwin-data kwin-wayland libkwin6 gir1.2-mutter-* libmutter-* mutter mutter-common mutter-common-bin
-> Pin: release *
-> Pin-Priority: -1
-> ```
->
-> </details>
->
-> If installing or updating another package fails later, run `apt-mark unhold <package-name>` and remove the `hold-anland-package` configuration file to remove the version lock.
+   If you later have trouble installing or updating other packages, run `sudo apt-mark unhold <package-name>` to remove the hold.
 
 ## Usage
 
 1. Start the daemon in Termux:
 
    ```sh
-   killall anland > /dev/null 2>&1; anland > /dev/null 2>&1 &
-   # The compatible APK also requires the Binder bridge:
-   pkill -f anland-compatible; anland-compatible < /dev/null &
+   anland > /dev/null 2>&1 &
    ```
 
 2. If your runtime environment is a Linux container, bind-mount Termux’s `$TMPDIR/anland` directory to `/tmp/anland` inside the container.
@@ -263,7 +240,7 @@ Or, to run Anland: Termux with GNOME in Termux Native using the GitHub Termux re
 
 > [!TIP]
 >
-> * If the desktop shows a black screen, try opening the “Anland Termux” app and leaving it in the background before running the helper script.
+> * If the “Anland Termux” app shows “Not connected”, try opening the app and leaving it in the background before running the helper script.
 > * If the helper script cannot enter the KDE Plasma desktop or the desktop session is unstable, you can manually start the desktop session with the following commands for your runtime environment. **Pay close attention to the comments in the commands and choose the appropriate options.** These commands currently cannot start the PipeWire audio service; you must also **disable microphone and camera forwarding** in the “Anland Termux” app’s settings.
 >
 >   <details>
