@@ -18,7 +18,7 @@
 - `termux/anland/AnlandBridge.java`：Termux 软件包内的 bridge 入口。它检测已安装的 APK，并在需要时启动 `CompatibleBridge`。
 - `packages/anland/`：Termux Packages 配方草稿，用于将守护程序构建为 Termux 软件包。
 - `scripts/`：Termux 原生环境及 PRoot、Chroot、LXC 容器中的 KDE Plasma、GNOME 和 Weston 一键启动脚本。
-- `images/`：Debian 13 和 Ubuntu 26.04 的 ARM64 PRoot 容器镜像定义；`images/packages.json` 记录 KWin、Mutter、Weston、XWayland 和 Mesa 构建产物的下载地址。
+- `images/` 包含 Debian 13 和 Ubuntu 26.04 的 ARM64 PRoot 镜像定义及共用的软件包安装脚本。
 - `tools/`：Android 应用和 Termux 守护程序的本地构建入口。
 - `.github/workflows/`：APK、Debian 软件包及容器镜像的 GitHub Actions 工作流。
 - `docs/`：中英文用户文档和开发者文档；中文文件使用 `_zh.md` 后缀。
@@ -400,7 +400,11 @@ Termux 软件包关联的 Pull requests：https://github.com/lfdevs/termux-packa
 
 工作流文件：[`build-images.yml`](../.github/workflows/build-images.yml)
 
-用于组合当前仓库中的 Dockerfile 与 `images/packages.json` 记录的 KWin、Mutter 或 Weston、XWayland、Mesa ARM64 构建产物，构建并推送 PRoot 容器镜像到 GHCR，同时为镜像摘要生成构建来源证明。
+使用本仓库中的 Dockerfile 构建 ARM64 PRoot 镜像，推送到 GHCR，并为镜像摘要生成构建来源证明。
+
+Dockerfile 配置带签名的 Anland APT 源，使用 `anland-termux` 组件，并将该源的软件包优先级设为 `1001`。Debian 使用 `trixie`，Ubuntu 使用 `resolute-updates`。APT 按此优先级安装 XWayland 及所选的 Anland 合成器软件包 `kwin-wayland`、`mutter` 或 `weston`。参见 [Anland APT 仓库说明](https://github.com/lfdevs/anland-termux-package-repository/blob/main/README.md)。
+
+构建时从 Mesa 最新发布中选取以 `debian_trixie_arm64.tar.gz` 或 `ubuntu_resolute_arm64.tar.gz` 结尾的压缩包，解压到 `/` 并刷新动态链接器缓存，再用 `apt-mark hold` 锁定 `libegl-mesa0`、`libgbm1`、`libgl1-mesa-dri`、`libglx-mesa0`、`mesa-libgallium` 和 `mesa-vulkan-drivers`。本地 Docker 构建如需拉取新发布的版本，可使用 `--no-cache`。
 
 仅支持手动触发，输入选项如下：
 

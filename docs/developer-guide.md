@@ -18,7 +18,7 @@ Based on Anland, this project connects the Android display client, the Termux da
 - `termux/anland/AnlandBridge.java`: entry point bundled in the Termux package. It detects the installed APK and starts `CompatibleBridge` when needed.
 - `packages/anland/`: draft Termux Packages recipe for building the daemon as a Termux package.
 - `scripts/`: Helper startup scripts for KDE Plasma, GNOME, and Weston in the Termux native environment and PRoot, Chroot, and LXC containers.
-- `images/`: ARM64 PRoot container image definitions for Debian 13 and Ubuntu 26.04. `images/packages.json` records download URLs for KWin, Mutter, Weston, XWayland, and Mesa build artifacts.
+- `images/` contains the ARM64 PRoot image definitions for Debian 13 and Ubuntu 26.04, along with the shared package installation script.
 - `tools/`: local build entry points for the Android app and the Termux daemon.
 - `.github/workflows/`: GitHub Actions workflows for APKs, Debian packages, and container images.
 - `docs/`: English and Chinese user and developer documentation; Chinese files use the `_zh.md` suffix.
@@ -402,7 +402,11 @@ Before building, the workflow resolves the selected source to a commit and overr
 
 Workflow file: [`build-images.yml`](../.github/workflows/build-images.yml)
 
-Combines Dockerfiles in this repository with the KWin, Mutter, or Weston, XWayland, and Mesa ARM64 build artifacts recorded in `images/packages.json`, then builds and pushes PRoot container images to GHCR. It also generates build provenance for image digests.
+Builds ARM64 PRoot images from the Dockerfiles in this repository, pushes them to GHCR, and generates build provenance for the image digests.
+
+The Dockerfiles configure the signed Anland APT source with the `anland-termux` component and pin its packages at priority `1001`. Debian uses `trixie`, and Ubuntu uses `resolute-updates`. APT installs XWayland and the selected Anland compositor package, `kwin-wayland`, `mutter`, or `weston`, using this priority. See the [Anland APT repository instructions](https://github.com/lfdevs/anland-termux-package-repository/blob/main/README.md).
+
+The build selects the archive ending in `debian_trixie_arm64.tar.gz` or `ubuntu_resolute_arm64.tar.gz` from the latest Mesa release. It extracts the archive to `/`, refreshes the dynamic linker cache, and holds `libegl-mesa0`, `libgbm1`, `libgl1-mesa-dri`, `libglx-mesa0`, `mesa-libgallium`, and `mesa-vulkan-drivers` with `apt-mark hold`. Use `--no-cache` for local Docker builds that need to fetch a newly published release.
 
 This workflow is manual only. Its inputs are:
 

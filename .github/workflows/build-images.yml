@@ -66,18 +66,12 @@ jobs:
           case "$DESKTOP" in
             'KDE Plasma')
               desktop_variant=plasma
-              desktop_package=kwin
-              desktop_url_arg=KWIN_URL
               ;;
             Weston)
               desktop_variant=weston
-              desktop_package=weston
-              desktop_url_arg=WESTON_URL
               ;;
             GNOME)
               desktop_variant=gnome
-              desktop_package=mutter
-              desktop_url_arg=MUTTER_URL
               ;;
             *)
               echo "Unsupported desktop environment: $DESKTOP" >&2
@@ -89,23 +83,12 @@ jobs:
           image_name=$distribution
           tag="${version}-anland-${desktop_variant}"
 
-          desktop_url=$(jq -er --arg package "$desktop_package" --arg distribution "$distribution" --arg version "$version" \
-            '.[$package].distributions[$distribution][$version].arm64' images/packages.json)
-          xwayland_url=$(jq -er --arg distribution "$distribution" --arg version "$version" \
-            '.xwayland.distributions[$distribution][$version].arm64' images/packages.json)
-          mesa_url=$(jq -er --arg distribution "$distribution" --arg version "$version" \
-            '.mesa.distributions[$distribution][$version].arm64' images/packages.json)
-
           {
             echo "dockerfile=$dockerfile"
             echo "image_name=$image_name"
             echo "tag=$tag"
             echo "base_version_arg=$base_version_arg"
             echo "base_version=$version"
-            echo "desktop_url_arg=$desktop_url_arg"
-            echo "desktop_url=$desktop_url"
-            echo "xwayland_url=$xwayland_url"
-            echo "mesa_url=$mesa_url"
           } >> "$GITHUB_OUTPUT"
 
       - name: Log in to the Container registry
@@ -135,9 +118,6 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
             ${{ steps.config.outputs.base_version_arg }}=${{ steps.config.outputs.base_version }}
-            ${{ steps.config.outputs.desktop_url_arg }}=${{ steps.config.outputs.desktop_url }}
-            XWAYLAND_URL=${{ steps.config.outputs.xwayland_url }}
-            MESA_URL=${{ steps.config.outputs.mesa_url }}
 
       - name: Generate artifact attestation
         uses: actions/attest@v4
