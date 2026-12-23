@@ -410,6 +410,7 @@ The build selects the archive ending in `debian_trixie_arm64.tar.gz` or `ubuntu_
 
 This workflow is manual only. Its inputs are:
 
+- `build_all` defaults to `false`. Enable it to ignore `distribution` and `desktop` and build and push all six combinations to GHCR in parallel.
 - `distribution`: required Linux distribution; either `Debian 13` or `Ubuntu 26.04`. The default is `Ubuntu 26.04`.
 - `desktop`: required desktop environment; `KDE Plasma`, `GNOME`, or `Weston`. The default is `KDE Plasma`.
 

@@ -3,6 +3,10 @@ name: Build Docker Images
 on:
   workflow_dispatch:
     inputs:
+      build_all:
+        description: 'Build and push all distribution and desktop combinations'
+        default: false
+        type: boolean
       distribution:
         description: 'Linux Distribution'
         required: true
@@ -33,6 +37,15 @@ permissions:
 jobs:
   build-and-push-image:
     runs-on: ubuntu-26.04-arm
+    strategy:
+      fail-fast: false
+      matrix:
+        distribution: >-
+          ${{ fromJSON(inputs.build_all && '["Debian 13", "Ubuntu 26.04"]'
+              || format('[{0}]', toJSON(inputs.distribution))) }}
+        desktop: >-
+          ${{ fromJSON(inputs.build_all && '["KDE Plasma", "GNOME", "Weston"]'
+              || format('[{0}]', toJSON(inputs.desktop))) }}
 
     steps:
       - name: Checkout repository
@@ -41,8 +54,8 @@ jobs:
       - name: Configure image build
         id: config
         env:
-          DISTRIBUTION: ${{ inputs.distribution }}
-          DESKTOP: ${{ inputs.desktop }}
+          DISTRIBUTION: ${{ matrix.distribution }}
+          DESKTOP: ${{ matrix.desktop }}
         run: |
           set -euo pipefail
 

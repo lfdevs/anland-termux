@@ -408,6 +408,7 @@ Dockerfile 配置带签名的 Anland APT 源，使用 `anland-termux` 组件，�
 
 仅支持手动触发，输入选项如下：
 
+- `build_all` 默认关闭。勾选后忽略 `distribution` 和 `desktop` 的选择，并行构建全部六种组合并推送到 GHCR。
 - `distribution`：必填，Linux 发行版；可选 `Debian 13`、`Ubuntu 26.04`，默认 `Ubuntu 26.04`。
 - `desktop`：必填，桌面环境；可选 `KDE Plasma`、`GNOME`、`Weston`，默认 `KDE Plasma`。
 
