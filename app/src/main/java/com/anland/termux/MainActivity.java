@@ -139,7 +139,7 @@ public class MainActivity extends ComponentActivity
     private ExtraKeysBar extraKeysBar;
     private FrameLayout mRoot;    // content root, host of the extra-keys bar
     private View mDisconnectedScreen;
-    // Check the existing native connection flag only while the activity is resumed.
+    // Check the existing native connection flag only while the activity is visible.
     private final Runnable mCheckConnection = new Runnable() {
         @Override public void run() {
             updateDisconnectedScreen();
@@ -337,6 +337,27 @@ public class MainActivity extends ComponentActivity
     private void stopNative() {
         Native.nativeStop();
         compatibleFdReady = false;
+        mNativeRunning = false;
+    }
+
+    // True between nativeStart() and nativeStop().
+    private boolean mNativeRunning = false;
+
+    // Drops any current connection first: the daemon may have been restarted while
+    // the activity stayed visible, leaving a connection that looks open but is dead.
+    private void reconnectNative() {
+        if (!surfaceReady)
+            return;
+        // Settle the camera service before connecting, as surfaceChanged() does.
+        applyCameraState();
+        stopNative();
+        applyConnectionConfig();
+        Native.nativeStart(surfaceView.getHolder().getSurface(), clipboard);
+        mNativeRunning = true;
+        pushRefreshRate();
+        applyMicState();
+        applyAudioLatency();
+        applyAudioKeepalive();
     }
 
     @Override
@@ -545,6 +566,9 @@ public class MainActivity extends ComponentActivity
             mHudEditorRequested = true;
             beginHudEditing();
         }
+        // A launcher restarting the daemon re-sends the intent, and the activity is
+        // not necessarily resumed afterwards.
+        reconnectNative();
     }
 
     private boolean isHudEditing() {
@@ -865,26 +889,15 @@ public class MainActivity extends ComponentActivity
         DisplayManager dm = getSystemService(DisplayManager.class);
         if (dm != null)
             dm.registerDisplayListener(displayListener, null);
-        // Bring the camera service up (or confirm it disabled) BEFORE nativeStart, so
-        // the render thread's do_connect() sees a settled camera_service_is_ready()
-        // and registers SERVICE_TYPE_CAMERA on the very first connect rather than a
-        // later reconnect. Idempotent, so safe to call on every resume.
         applyCameraState();
-        if (surfaceReady) {
-            stopNative();
-            applyConnectionConfig();
-            Native.nativeStart(surfaceView.getHolder().getSurface(), clipboard);
-            pushRefreshRate();
-            applyMicState();
-            applyAudioLatency();
-            applyAudioKeepalive();
-        }
+        reconnectNative();
 
         // ===== 重新读取触摸板设置 =====
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
         isTouchpadMode = prefs.getBoolean(KEY_TOUCHPAD_MODE, false);
         virtualTouchpad.setAccelStrength(prefs.getFloat(KEY_MOUSE_ACCEL, 1.0f));
         reloadPointerCapturePreferences();
+        mRoot.removeCallbacks(mCheckConnection);
         mCheckConnection.run();
     }
 
@@ -1034,7 +1047,6 @@ public class MainActivity extends ComponentActivity
     @Override
     protected void onPause() {
         super.onPause();
-        mRoot.removeCallbacks(mCheckConnection);
         if (surfaceView.hasPointerCapture())
             surfaceView.releasePointerCapture();
         releaseAllMouseButtons();
@@ -1042,6 +1054,25 @@ public class MainActivity extends ComponentActivity
         if (virtualKeyboardView != null) virtualKeyboardView.releaseHeldKeys();
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         if (nm != null) nm.cancel(NOTIFICATION_ID);
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        // Visible again but possibly not resumed (another window holds the focus).
+        if (!mNativeRunning)
+            reconnectNative();
+        mRoot.removeCallbacks(mCheckConnection);
+        mCheckConnection.run();
+    }
+
+    // Disconnect only once the activity is no longer visible. The standard APK shares
+    // the com.termux process (targetSdk 28), where Android resumes only one activity:
+    // in split screen or freeform, focusing Termux pauses this one while it is on screen.
+    @Override
+    protected void onStop() {
+        super.onStop();
+        mRoot.removeCallbacks(mCheckConnection);
         DisplayManager dm = getSystemService(DisplayManager.class);
         if (dm != null)
             dm.unregisterDisplayListener(displayListener);
@@ -1215,6 +1246,7 @@ public class MainActivity extends ComponentActivity
         stopNative();
         applyConnectionConfig();
         Native.nativeStart(holder.getSurface(), clipboard);
+        mNativeRunning = true;
         pushRefreshRate();
         applyMicState();
         applyAudioLatency();
