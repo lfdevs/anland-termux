@@ -340,12 +340,13 @@ public class MainActivity extends ComponentActivity
         mNativeRunning = false;
     }
 
-    // True between nativeStart() and nativeStop(). The display stays connected while
-    // the activity is paused but visible, so becoming resumed again must not reconnect.
+    // True between nativeStart() and nativeStop().
     private boolean mNativeRunning = false;
 
-    private void startNativeIfStopped() {
-        if (!surfaceReady || mNativeRunning)
+    // Drops any current connection first: the daemon may have been restarted while
+    // the activity stayed visible, leaving a connection that looks open but is dead.
+    private void reconnectNative() {
+        if (!surfaceReady)
             return;
         // Settle the camera service before connecting, as surfaceChanged() does.
         applyCameraState();
@@ -565,6 +566,9 @@ public class MainActivity extends ComponentActivity
             mHudEditorRequested = true;
             beginHudEditing();
         }
+        // A launcher restarting the daemon re-sends the intent, and the activity is
+        // not necessarily resumed afterwards.
+        reconnectNative();
     }
 
     private boolean isHudEditing() {
@@ -886,7 +890,7 @@ public class MainActivity extends ComponentActivity
         if (dm != null)
             dm.registerDisplayListener(displayListener, null);
         applyCameraState();
-        startNativeIfStopped();
+        reconnectNative();
 
         // ===== 重新读取触摸板设置 =====
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
@@ -1056,7 +1060,8 @@ public class MainActivity extends ComponentActivity
     protected void onStart() {
         super.onStart();
         // Visible again but possibly not resumed (another window holds the focus).
-        startNativeIfStopped();
+        if (!mNativeRunning)
+            reconnectNative();
         mRoot.removeCallbacks(mCheckConnection);
         mCheckConnection.run();
     }
