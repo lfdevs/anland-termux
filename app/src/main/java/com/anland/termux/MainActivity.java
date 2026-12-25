@@ -65,6 +65,7 @@ public class MainActivity extends ComponentActivity
     private static final String USER_GUIDE_URL =
             "https://github.com/lfdevs/anland-termux/blob/main/docs/user-guide.md";
     private static final int CONNECTION_CHECK_INTERVAL_MS = 200;
+    private static final int DISCONNECTED_SCREEN_DELAY_MS = 1500;
 
     private SurfaceView surfaceView;
     private boolean surfaceReady = false;
@@ -139,6 +140,15 @@ public class MainActivity extends ComponentActivity
     private ExtraKeysBar extraKeysBar;
     private FrameLayout mRoot;    // content root, host of the extra-keys bar
     private View mDisconnectedScreen;
+    private boolean mDisconnectedScreenDelayElapsed = false;
+    private boolean mDisconnectedScreenShowPending = false;
+    private final Runnable mShowDisconnectedScreen = new Runnable() {
+        @Override public void run() {
+            mDisconnectedScreenShowPending = false;
+            mDisconnectedScreenDelayElapsed = true;
+            updateDisconnectedScreen();
+        }
+    };
     // Check the existing native connection flag only while the activity is resumed.
     private final Runnable mCheckConnection = new Runnable() {
         @Override public void run() {
@@ -513,17 +523,26 @@ public class MainActivity extends ComponentActivity
         return mDisconnectedScreen != null && mDisconnectedScreen.getVisibility() == View.VISIBLE;
     }
 
-    private void updateDisconnectedScreen() {
-        boolean show = !isHudEditing() && !isInPictureInPictureMode() && !Native.nativeIsConnected();
-        if (show == isShowingDisconnectedScreen()) return;
+    private void cancelDisconnectedScreenDelay() {
+        mRoot.removeCallbacks(mShowDisconnectedScreen);
+        mDisconnectedScreenShowPending = false;
+        mDisconnectedScreenDelayElapsed = false;
+    }
 
-        mDisconnectedScreen.setVisibility(show ? View.VISIBLE : View.GONE);
-        mRoot.setImportantForAccessibility(show
+    private void resetDisconnectedScreenDelay() {
+        cancelDisconnectedScreenDelay();
+        if (isShowingDisconnectedScreen())
+            setDisconnectedScreenVisible(false);
+    }
+
+    private void setDisconnectedScreenVisible(boolean visible) {
+        mDisconnectedScreen.setVisibility(visible ? View.VISIBLE : View.GONE);
+        mRoot.setImportantForAccessibility(visible
                 ? View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
                 : View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
-        mRoot.setDescendantFocusability(show
+        mRoot.setDescendantFocusability(visible
                 ? ViewGroup.FOCUS_BLOCK_DESCENDANTS : ViewGroup.FOCUS_BEFORE_DESCENDANTS);
-        if (show) {
+        if (visible) {
             if (surfaceView.hasPointerCapture()) surfaceView.releasePointerCapture();
             systemIme.releaseHiddenInput();
             WindowCompat.getInsetsController(getWindow(), surfaceView)
@@ -535,6 +554,32 @@ public class MainActivity extends ComponentActivity
             if (!isHudEditing() && !isInPictureInPictureMode()) surfaceView.requestFocus();
         }
         KeyInterceptor.recheck();
+    }
+
+    private void updateDisconnectedScreen() {
+        boolean disconnected = !isHudEditing() && !isInPictureInPictureMode()
+                && !Native.nativeIsConnected();
+        if (!disconnected) {
+            mRoot.removeCallbacks(mShowDisconnectedScreen);
+            mDisconnectedScreenShowPending = false;
+            mDisconnectedScreenDelayElapsed = false;
+            if (isShowingDisconnectedScreen())
+                setDisconnectedScreenVisible(false);
+            return;
+        }
+
+        if (!mDisconnectedScreenDelayElapsed) {
+            if (!mDisconnectedScreenShowPending) {
+                mDisconnectedScreenShowPending = true;
+                mRoot.postDelayed(mShowDisconnectedScreen, DISCONNECTED_SCREEN_DELAY_MS);
+            }
+            if (isShowingDisconnectedScreen())
+                setDisconnectedScreenVisible(false);
+            return;
+        }
+
+        if (!isShowingDisconnectedScreen())
+            setDisconnectedScreenVisible(true);
     }
 
     @Override
@@ -798,6 +843,7 @@ public class MainActivity extends ComponentActivity
     protected void onResume() {
         super.onResume();
         mPipTransitionPending = false;
+        resetDisconnectedScreenDelay();
 
         // Android can restore Window attributes after activity transitions; reapply
         // Anland's per-window override whenever the activity becomes visible.
@@ -1035,6 +1081,7 @@ public class MainActivity extends ComponentActivity
     protected void onPause() {
         super.onPause();
         mRoot.removeCallbacks(mCheckConnection);
+        cancelDisconnectedScreenDelay();
         if (surfaceView.hasPointerCapture())
             surfaceView.releasePointerCapture();
         releaseAllMouseButtons();
