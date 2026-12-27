@@ -243,6 +243,26 @@ public class MainActivity extends ComponentActivity
                     pushRefreshRate();
             }
         };
+    private boolean mDisplayListenerRegistered = false;
+
+    private void registerDisplayListenerIfNeeded() {
+        if (mDisplayListenerRegistered)
+            return;
+        DisplayManager dm = getSystemService(DisplayManager.class);
+        if (dm != null) {
+            dm.registerDisplayListener(displayListener, null);
+            mDisplayListenerRegistered = true;
+        }
+    }
+
+    private void unregisterDisplayListenerIfNeeded() {
+        if (!mDisplayListenerRegistered)
+            return;
+        DisplayManager dm = getSystemService(DisplayManager.class);
+        if (dm != null)
+            dm.unregisterDisplayListener(displayListener);
+        mDisplayListenerRegistered = false;
+    }
 
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
@@ -886,9 +906,7 @@ public class MainActivity extends ComponentActivity
         setExtraKeysBarVisible(shouldShowBar(systemIme.isImeVisible()));
 
         setupFullscreen();
-        DisplayManager dm = getSystemService(DisplayManager.class);
-        if (dm != null)
-            dm.registerDisplayListener(displayListener, null);
+        registerDisplayListenerIfNeeded();
         reconnectNative();
 
         // ===== 重新读取触摸板设置 =====
@@ -1059,6 +1077,8 @@ public class MainActivity extends ComponentActivity
     protected void onStart() {
         super.onStart();
         // Visible again but possibly not resumed (another window holds the focus).
+        requestMediaAudioFocus();
+        registerDisplayListenerIfNeeded();
         if (!mNativeRunning)
             reconnectNative();
         mRoot.removeCallbacks(mCheckConnection);
@@ -1072,9 +1092,7 @@ public class MainActivity extends ComponentActivity
     protected void onStop() {
         super.onStop();
         mRoot.removeCallbacks(mCheckConnection);
-        DisplayManager dm = getSystemService(DisplayManager.class);
-        if (dm != null)
-            dm.unregisterDisplayListener(displayListener);
+        unregisterDisplayListenerIfNeeded();
         if (!mPipTransitionPending && !isInPictureInPictureMode())
             stopNative();
         abandonMediaAudioFocus();
