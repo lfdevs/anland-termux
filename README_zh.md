@@ -42,6 +42,12 @@ Anland: Termux 的安装和使用说明请参见：[Anland：Termux 用户指南
 
 请参见：[Anland: Termux 开发者文档](docs/developer-guide_zh.md)
 
+## 更新日志
+
+App 和守护程序的更新日志请参见相应版本的发布说明。其他组件的更新日志如下：
+
+[XWayland](docs/changelog/xwayland.md) | [KWin](docs/changelog/kwin.md) | [Weston](docs/changelog/weston.md) | [Mutter](docs/changelog/mutter.md)
+
 ## 致谢
 
 * [**Anland**](https://github.com/SuperTurtleDev/anland/tree/legacy): 为在 Android 上运行 Linux Wayland 应用提出了全新的解决方案，同时也是本项目的上游。

@@ -42,6 +42,12 @@ For instructions on installing and using Anland: Termux, see [Anland: Termux Use
 
 See [Anland: Termux Developer Documentation](docs/developer-guide.md)
 
+## Changelog
+
+For the changelog of the app and daemon, please see the release notes of the corresponding version. The changelogs for other components are as follows:
+
+[XWayland](docs/changelog/xwayland.md) | [KWin](docs/changelog/kwin.md) | [Weston](docs/changelog/weston.md) | [Mutter](docs/changelog/mutter.md)
+
 ## Acknowledgements
 
 * [**Anland**](https://github.com/SuperTurtleDev/anland/tree/legacy): Introduced a new solution for running Linux Wayland applications on Android and is this project's upstream.
