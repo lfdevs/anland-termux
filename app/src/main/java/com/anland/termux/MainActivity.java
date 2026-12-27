@@ -889,7 +889,6 @@ public class MainActivity extends ComponentActivity
         DisplayManager dm = getSystemService(DisplayManager.class);
         if (dm != null)
             dm.registerDisplayListener(displayListener, null);
-        applyCameraState();
         reconnectNative();
 
         // ===== 重新读取触摸板设置 =====
