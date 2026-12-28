@@ -400,6 +400,8 @@
     <string name="pc_keyboard_opacity_hint">调低不透明度即可看见键盘后方的桌面。</string>
     <string name="pc_keyboard_hidden_keys">隐藏按键</string>
     <string name="pc_keyboard_hidden_keys_hint">选择不常用的按键组，将其从虚拟键盘中隐藏。</string>
+    <string name="pc_keyboard_vibration">键盘振动</string>
+    <string name="pc_keyboard_vibration_hint">按下虚拟按键时振动。需开启系统触感反馈（触摸振动）。</string>
     <string name="pc_keyboard_split">分离式键盘</string>
     <string name="pc_keyboard_split_hint">仅在横屏状态下将按键分列。</string>
     <string name="pc_keyboard_split_gap">分离式键盘空白占比</string>

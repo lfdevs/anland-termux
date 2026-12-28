@@ -3,6 +3,7 @@ package com.anland.termux
 import android.content.Context
 import android.content.SharedPreferences
 import android.content.res.Configuration
+import android.view.HapticFeedbackConstants
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -119,9 +120,17 @@ class VirtualKeyboardView(
         fun send(action: Int, evdevCode: Int)
     }
 
-    private val keys = PcKeyboardState(sendKey)
     private val keyboardVisible = mutableStateOf(false)
     private val preferences = context.getSharedPreferences("anland_settings", Context.MODE_PRIVATE)
+    private val keys = PcKeyboardState(sendKey) {
+        val vibrationEnabled = preferences.getBoolean(
+            PcKeyboardSettings.VIBRATION_ENABLED,
+            PcKeyboardSettings.DEFAULT_VIBRATION_ENABLED,
+        )
+        if (vibrationEnabled) {
+            performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        }
+    }
     private val keyboardSize = mutableIntStateOf(
         preferences.getInt(PcKeyboardSettings.SIZE, PcKeyboardSettings.DEFAULT_SIZE)
             .coerceIn(PcKeyboardSettings.MIN_SIZE, PcKeyboardSettings.MAX_SIZE)
@@ -214,7 +223,10 @@ class VirtualKeyboardView(
     fun releaseHeldKeys() = keys.releaseAll()
 }
 
-private class PcKeyboardState(private val sink: VirtualKeyboardView.KeySink) {
+private class PcKeyboardState(
+    private val sink: VirtualKeyboardView.KeySink,
+    private val onKeyPress: () -> Unit,
+) {
     val modifiers = mutableStateMapOf<Int, ModifierState>()
     var capsOn by mutableStateOf(false)
         private set
@@ -232,6 +244,7 @@ private class PcKeyboardState(private val sink: VirtualKeyboardView.KeySink) {
     }
 
     fun press(code: Int) {
+        onKeyPress()
         if (code in pcModifiers) {
             when (modifiers[code]) {
                 null -> {
