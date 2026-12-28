@@ -26,8 +26,11 @@
 ### 处理器的支持情况
 
 * 大部分主流的高通骁龙处理器应该能正常运行 Anland: Termux。
-* 其他处理器（如联发科天玑、Google Tensor、三星猎户座等）目前只能使用软件渲染（即 LLVMpipe），而且不一定能成功进入 Wayland 桌面。目前我只测试了 Google Tensor G1，它可以在 PRoot 或 Chroot 容器里成功进入桌面。对于其他处理器，你可以按照“用户指南”一节的说明先行尝试。
+* 其他处理器（如联发科天玑、Google Tensor、三星猎户座等）目前只能使用软件渲染（即 LLVMpipe）。
+
   **欢迎在 [Issues](https://github.com/lfdevs/anland-termux/issues) 里反馈本项目在你的设备上的运行情况。**
+
+  **更新**：Mali GPU 的设备可以参照[该 PR](https://github.com/lfdevs/anland-termux/pull/97) 的说明尝试通过 **PanVK kbase 驱动**来进行硬件加速。
 
 ### Termux 来源及变体
 
