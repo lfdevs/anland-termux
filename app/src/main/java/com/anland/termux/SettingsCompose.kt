@@ -702,7 +702,6 @@ private fun VirtualKeyboardLayoutSetting(prefs: SharedPreferences) {
     val size = rememberIntPref(prefs, PcKeyboardSettings.SIZE, PcKeyboardSettings.DEFAULT_SIZE)
     val opacity = rememberIntPref(prefs, PcKeyboardSettings.OPACITY, PcKeyboardSettings.DEFAULT_OPACITY)
     val hidden = rememberStringPref(prefs, PcKeyboardSettings.HIDDEN_KEYS, "")
-    val splitEnabled = rememberBooleanPref(prefs, PcKeyboardSettings.SPLIT_ENABLED, PcKeyboardSettings.DEFAULT_SPLIT_ENABLED)
     val splitGap = rememberIntPref(prefs, PcKeyboardSettings.SPLIT_GAP, PcKeyboardSettings.DEFAULT_SPLIT_GAP)
     val hiddenGroups = hidden.value.split(',').filter { it.isNotBlank() }.toSet()
     var showHiddenKeysDialog by rememberSaveable { mutableStateOf(false) }
@@ -751,27 +750,20 @@ private fun VirtualKeyboardLayoutSetting(prefs: SharedPreferences) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        Row(
-            modifier = Modifier.fillMaxWidth()
-                .heightIn(min = 72.dp)
-                .toggleable(value = splitEnabled.value, role = Role.Switch) { enabled ->
-                    splitEnabled.value = enabled
-                    prefs.edit().putBoolean(PcKeyboardSettings.SPLIT_ENABLED, enabled).apply()
-                }
-                .padding(vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.pc_keyboard_split))
-                Text(
-                    stringResource(R.string.pc_keyboard_split_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Switch(checked = splitEnabled.value, onCheckedChange = null)
-        }
+        KeyboardLayoutSwitch(
+            prefs,
+            PcKeyboardSettings.VIBRATION_ENABLED,
+            PcKeyboardSettings.DEFAULT_VIBRATION_ENABLED,
+            R.string.pc_keyboard_vibration,
+            R.string.pc_keyboard_vibration_hint,
+        )
+        KeyboardLayoutSwitch(
+            prefs,
+            PcKeyboardSettings.SPLIT_ENABLED,
+            PcKeyboardSettings.DEFAULT_SPLIT_ENABLED,
+            R.string.pc_keyboard_split,
+            R.string.pc_keyboard_split_hint,
+        )
         IntPreferenceSlider(
             prefs,
             PcKeyboardSettings.SPLIT_GAP,
@@ -819,6 +811,38 @@ private fun VirtualKeyboardLayoutSetting(prefs: SharedPreferences) {
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun KeyboardLayoutSwitch(
+    prefs: SharedPreferences,
+    key: String,
+    default: Boolean,
+    title: Int,
+    hint: Int,
+) {
+    val state = rememberBooleanPref(prefs, key, default)
+    Row(
+        modifier = Modifier.fillMaxWidth()
+            .heightIn(min = 72.dp)
+            .toggleable(value = state.value, role = Role.Switch) { enabled ->
+                state.value = enabled
+                prefs.edit().putBoolean(key, enabled).apply()
+            }
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(title))
+            Text(
+                stringResource(hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(checked = state.value, onCheckedChange = null)
     }
 }
 

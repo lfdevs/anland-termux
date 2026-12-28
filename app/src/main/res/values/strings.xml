@@ -400,6 +400,8 @@
     <string name="pc_keyboard_opacity_hint">Lower the opacity to see the desktop behind the keyboard.</string>
     <string name="pc_keyboard_hidden_keys">Hidden keys</string>
     <string name="pc_keyboard_hidden_keys_hint">Select rarely used keys or groups to hide from the keyboard.</string>
+    <string name="pc_keyboard_vibration">Keyboard vibration</string>
+    <string name="pc_keyboard_vibration_hint">Vibrate on virtual key presses. System touch vibration must be enabled.</string>
     <string name="pc_keyboard_split">Split keyboard</string>
     <string name="pc_keyboard_split_hint">Separate the keys in landscape orientation.</string>
     <string name="pc_keyboard_split_gap">Split keyboard gap</string>
