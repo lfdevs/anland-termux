@@ -62,17 +62,17 @@ echo $TERMUX_APP__APK_RELEASE
 > # 启动守护程序：
 > anland > /dev/null 2>&1 &
 > # 使用 Debian 13 的 KDE Plasma：
-> proot-distro login debian-anland-plasma --shared-tmp -- bash -c "startplasma-anland"
+> proot-distro login debian-anland-plasma --bind $TMPDIR/anland:/tmp/anland -- bash -c "startplasma-anland"
 > # 使用 Ubuntu 26.04 的 KDE Plasma：
-> proot-distro login ubuntu-anland-plasma --shared-tmp -- bash -c "startplasma-anland"
+> proot-distro login ubuntu-anland-plasma --bind $TMPDIR/anland:/tmp/anland -- bash -c "startplasma-anland"
 > # 使用 Debian 13 的 Weston：
-> proot-distro login debian-anland-weston --shared-tmp -- bash -c "ANLAND_WESTON_SCALE=2 startweston-anland"
+> proot-distro login debian-anland-weston --bind $TMPDIR/anland:/tmp/anland -- bash -c "ANLAND_WESTON_SCALE=2 startweston-anland"
 > # 使用 Ubuntu 26.04 的 Weston：
-> proot-distro login ubuntu-anland-weston --shared-tmp -- bash -c "ANLAND_WESTON_SCALE=2 startweston-anland"
+> proot-distro login ubuntu-anland-weston --bind $TMPDIR/anland:/tmp/anland -- bash -c "ANLAND_WESTON_SCALE=2 startweston-anland"
 > # 使用 Debian 13 的 GNOME：
-> proot-distro login debian-anland-gnome --shared-tmp -- bash -c "startgnome-anland"
+> proot-distro login debian-anland-gnome --bind $TMPDIR/anland:/tmp/anland -- bash -c "startgnome-anland"
 > # 使用 Ubuntu 26.04 的 GNOME：
-> proot-distro login ubuntu-anland-gnome --shared-tmp -- bash -c "startgnome-anland"
+> proot-distro login ubuntu-anland-gnome --bind $TMPDIR/anland:/tmp/anland -- bash -c "startgnome-anland"
 > ```
 >
 > </details>
@@ -201,10 +201,10 @@ echo $TERMUX_APP__APK_RELEASE
 
 2. 如果实际运行环境是 Linux 容器的话，需要将 Termux 的 `$TMPDIR/anland` 目录绑定挂载到容器内部的 `/tmp/anland`。
 
-   比如 PRoot-Distro 容器在登录时需添加 `--shared-tmp` 选项：
+   比如 PRoot-Distro 容器在登录时需添加 `--bind $TMPDIR/anland:/tmp/anland` 选项：
 
    ```sh
-   proot-distro login debian --shared-tmp
+   proot-distro login debian --bind $TMPDIR/anland:/tmp/anland
    ```
 
 3. 进入实际运行环境后，下载并运行以下一键脚本。

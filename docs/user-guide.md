@@ -62,17 +62,17 @@ echo $TERMUX_APP__APK_RELEASE
 > # Start the daemon:
 > anland > /dev/null 2>&1 &
 > # Debian 13 with KDE Plasma:
-> proot-distro login debian-anland-plasma --shared-tmp -- bash -c "startplasma-anland"
+> proot-distro login debian-anland-plasma --bind $TMPDIR/anland:/tmp/anland -- bash -c "startplasma-anland"
 > # Ubuntu 26.04 with KDE Plasma:
-> proot-distro login ubuntu-anland-plasma --shared-tmp -- bash -c "startplasma-anland"
+> proot-distro login ubuntu-anland-plasma --bind $TMPDIR/anland:/tmp/anland -- bash -c "startplasma-anland"
 > # Debian 13 with Weston:
-> proot-distro login debian-anland-weston --shared-tmp -- bash -c "ANLAND_WESTON_SCALE=2 startweston-anland"
+> proot-distro login debian-anland-weston --bind $TMPDIR/anland:/tmp/anland -- bash -c "ANLAND_WESTON_SCALE=2 startweston-anland"
 > # Ubuntu 26.04 with Weston:
-> proot-distro login ubuntu-anland-weston --shared-tmp -- bash -c "ANLAND_WESTON_SCALE=2 startweston-anland"
+> proot-distro login ubuntu-anland-weston --bind $TMPDIR/anland:/tmp/anland -- bash -c "ANLAND_WESTON_SCALE=2 startweston-anland"
 > # Debian 13 with GNOME:
-> proot-distro login debian-anland-gnome --shared-tmp -- bash -c "startgnome-anland"
+> proot-distro login debian-anland-gnome --bind $TMPDIR/anland:/tmp/anland -- bash -c "startgnome-anland"
 > # Ubuntu 26.04 with GNOME:
-> proot-distro login ubuntu-anland-gnome --shared-tmp -- bash -c "startgnome-anland"
+> proot-distro login ubuntu-anland-gnome --bind $TMPDIR/anland:/tmp/anland -- bash -c "startgnome-anland"
 > ```
 >
 > </details>
@@ -201,10 +201,10 @@ echo $TERMUX_APP__APK_RELEASE
 
 2. If your runtime environment is a Linux container, bind-mount Termux’s `$TMPDIR/anland` directory to `/tmp/anland` inside the container.
 
-   For example, add the `--shared-tmp` option when logging into a PRoot-Distro container:
+   For example, add the `--bind $TMPDIR/anland:/tmp/anland` option when logging into a PRoot-Distro container:
 
    ```sh
-   proot-distro login debian --shared-tmp
+   proot-distro login debian --bind $TMPDIR/anland:/tmp/anland
    ```
 
 3. After entering the runtime environment, download and run the following helper scripts.
