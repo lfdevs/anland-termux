@@ -401,16 +401,19 @@ public final class HudPropertyInspectorView extends LinearLayout {
         mMainActionRow = createLabelValueRow(getString(R.string.hud_main_action), null, mBtnPickMainAction);
         content.addView(mMainActionRow);
 
-        // Hold-to-repeat: replaces the legacy extra-keys bar behaviour where
-        // arrows / backspace / page keys kept firing while held.
-        mRepeatSwitch = new Switch(getContext());
+        // Hold-to-repeat uses a real Switch so the control remains visible in
+        // the fullscreen editor's legacy theme.
+        mRepeatSwitch = new Switch(new ContextThemeWrapper(getContext(), android.R.style.Theme_Material));
+        M3.styleSwitch(mRepeatSwitch);
         mRepeatSwitch.setText(R.string.hud_hold_to_repeat);
-        mRepeatSwitch.setTextSize(13);
-        mRepeatSwitch.setTextColor(Color.WHITE);
+        mRepeatSwitch.setMinHeight(dp(48));
+        mRepeatSwitch.setSwitchPadding(dp(8));
         mRepeatSwitch.setOnCheckedChangeListener((v, checked) -> {
             if (mIsProgrammaticChange || mActiveButton == null) return;
             if (mActiveButton.action == null) mActiveButton.action = new HudAction();
             mActiveButton.action.repeat = checked;
+            if (checked) mActiveButton.longPressAction = null;
+            bindButton(mActiveButton);
             if (mCallback != null) mCallback.onModelChanged(mActiveButton);
         });
         mConditionButton = createBadgeButton(getString(R.string.hud_conditions));
@@ -438,7 +441,8 @@ public final class HudPropertyInspectorView extends LinearLayout {
             if (mCallback != null) mCallback.onModelChanged(mActiveButton);
         });
         mConditionPage.addView(sendMode);
-        mConditionPage.addView(mRepeatSwitch);
+        mConditionPage.addView(mRepeatSwitch, new LayoutParams(
+                LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
         mBtnPickPopupAction = createBadgeButton(unassignedLabel());
         mBtnPickPopupAction.setOnClickListener(v -> {
@@ -777,7 +781,14 @@ public final class HudPropertyInspectorView extends LinearLayout {
         mMainActionRow.setVisibility(HudButton.WIDGET_DPAD.equals(b.widgetType) ? GONE : VISIBLE);
         boolean isStandardBtn = HudButton.WIDGET_STANDARD.equals(b.widgetType);
         mConditionButton.setVisibility(isStandardBtn ? VISIBLE : GONE);
+        boolean canRepeat = isStandardBtn && !b.sendOnRelease && b.action != null
+                && HudAction.TYPE_KEY.equals(b.action.type) && b.action.code > 0;
+        boolean repeatEnabled = canRepeat && b.action.repeat;
+        if (repeatEnabled && b.longPressAction != null) {
+            b.longPressAction = null;
+        }
         mBtnPickLongPressAction.setText(formatActionBadge(b.longPressAction));
+        mBtnPickLongPressAction.setEnabled(!repeatEnabled);
         mLongPressDelayRow.setVisibility(b.longPressAction != null ? VISIBLE : GONE);
         mLongPressHint.setVisibility(b.longPressAction != null ? VISIBLE : GONE);
         syncSliderAndInput(mLongPressSeekBar, mLongPressInput, b.longPressMs,
@@ -787,10 +798,9 @@ public final class HudPropertyInspectorView extends LinearLayout {
         if (mRepeatSwitch != null) {
             mIsProgrammaticChange = true;
             try {
-                boolean canRepeat = !b.sendOnRelease && b.action != null
-                        && HudAction.TYPE_KEY.equals(b.action.type) && b.action.code > 0;
+                mRepeatSwitch.setVisibility(isStandardBtn && !b.sendOnRelease ? VISIBLE : GONE);
                 mRepeatSwitch.setEnabled(canRepeat);
-                mRepeatSwitch.setChecked(canRepeat && b.action.repeat);
+                mRepeatSwitch.setChecked(repeatEnabled);
                 mSendOnRelease.setChecked(b.sendOnRelease);
                 mSendImmediately.setChecked(!b.sendOnRelease);
             } finally {

@@ -220,6 +220,9 @@ public final class HudButton {
             // Preserve the old hard-coded keyboard hold as an ordinary editable binding.
             b.longPressAction = HudAction.system("toggle_hud_hidden");
         }
+        // Hold-to-repeat owns the primary key's press lifecycle, so it cannot
+        // also run a separate long-press action.
+        if (b.action.repeat) b.longPressAction = null;
         b.longPressMs = Math.max(LONG_PRESS_MIN_MS,
                 Math.min(LONG_PRESS_MAX_MS, obj.optInt("long_press_ms", 1000)));
         // Existing popup buttons need to defer their primary action for the swipe to replace it.
