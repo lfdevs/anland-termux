@@ -461,13 +461,16 @@ private fun androidx.compose.foundation.lazy.LazyListScope.keyboardPage(
                 hudEnabled.value = it
                 prefs.edit().putBoolean("use_hud_overlay", it).apply()
             }
-            OutlinedButton(onClick = {
-                activity.startActivity(android.content.Intent(activity, MainActivity::class.java)
-                    .setAction(MainActivity.ACTION_EDIT_HUD)
-                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NO_USER_ACTION))
-            }, modifier = Modifier.padding(start = 16.dp, bottom = 8.dp)) {
-                Text(stringResource(R.string.hud_edit_layout))
-            }
+            ListItem(
+                modifier = Modifier.fillMaxWidth().clickable {
+                    activity.startActivity(android.content.Intent(activity, MainActivity::class.java)
+                        .setAction(MainActivity.ACTION_EDIT_HUD)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NO_USER_ACTION))
+                },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                headlineContent = { Text(stringResource(R.string.hud_edit_layout)) },
+                supportingContent = { Text(stringResource(R.string.hud_edit_layout_hint)) }
+            )
         }
     }
     item {
