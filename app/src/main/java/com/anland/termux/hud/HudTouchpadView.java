@@ -20,7 +20,6 @@ import android.view.View;
  * - Double tap + drag = Mouse Drag (giữ chuột trái kéo rê)
  * - Hold (nhấn giữ) = Right Click (BTN_RIGHT 0x111)
  * - Two-finger vertical/horizontal drag = Wheel Scroll
- * - Subtle haptic pulse feedback when gliding across the trackpad surface
  */
 public final class HudTouchpadView extends View {
 
@@ -48,7 +47,6 @@ public final class HudTouchpadView extends View {
     private float mLastX2, mLastY2, mDownX2, mDownY2;
     private long mDownTime1 = 0;
     private boolean mIsTwoFinger = false;
-    private float mAccumulatedDistance = 0f;
 
     // Enhanced gestures: Double-tap, Drag, Hold
     private boolean mHoldTriggered = false;
@@ -177,12 +175,9 @@ public final class HudTouchpadView extends View {
                 mDownY1 = mLastY1 = event.getY(0);
                 mDownTime1 = SystemClock.uptimeMillis();
                 mIsTwoFinger = false;
-                mAccumulatedDistance = 0f;
                 mIsTouching = true;
                 mHasMoved = false;
                 mHoldTriggered = false;
-                if (isHapticEnabled()) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
-
                 long timeSinceLastTap = mDownTime1 - mLastTapUpTime;
                 float distFromLastTap = (float) Math.hypot(mDownX1 - mLastTapUpX, mDownY1 - mLastTapUpY);
                 if (timeSinceLastTap < 300 && distFromLastTap < 32f * density) {
@@ -265,14 +260,6 @@ public final class HudTouchpadView extends View {
 
                         float sens = (mModel.trackpointSensitivity > 0) ? mModel.trackpointSensitivity : 1.4f;
                         mDispatcher.onPointerMove(dx * sens, dy * sens);
-
-                        mAccumulatedDistance += (float) Math.hypot(dx, dy);
-                        if (mAccumulatedDistance > 18f * density) {
-                            mAccumulatedDistance = 0f;
-                            if (isHapticEnabled()) {
-                                performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
-                            }
-                        }
                     }
                 }
                 return true;

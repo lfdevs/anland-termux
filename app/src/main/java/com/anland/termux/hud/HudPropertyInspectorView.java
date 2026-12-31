@@ -11,6 +11,7 @@ import android.os.Looper;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
+import android.view.ContextThemeWrapper;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -121,7 +122,7 @@ public final class HudPropertyInspectorView extends LinearLayout {
     private SeekBar mTrackDeadzoneSeekBar;
     private EditText mTrackDeadzoneInput;
     // Per-button haptic toggle
-    private android.widget.Switch mHapticSwitch;
+    private Switch mHapticSwitch;
     private Button mBtnDelete;
     private Button mBtnDuplicate;
     private boolean mConfirmDeleteActive = false;
@@ -636,13 +637,14 @@ public final class HudPropertyInspectorView extends LinearLayout {
         mColorThemeRow = (LinearLayout) createColorPresetsRow();
         mAppearancePage.addView(mColorThemeRow);
 
-        // Per-button Haptic Feedback toggle
-        mHapticSwitch = new android.widget.Switch(getContext());
+        // The fullscreen activity's legacy theme has no switch thumb or track.
+        mHapticSwitch = new Switch(new ContextThemeWrapper(getContext(), android.R.style.Theme_Material));
         M3.styleSwitch(mHapticSwitch);
-        mHapticSwitch.setText(getString(R.string.hud_haptic_feedback));
+        mHapticSwitch.setText(R.string.hud_haptic_feedback);
         mHapticSwitch.setTextColor(0xFFCCCCCC);
         mHapticSwitch.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 12);
-        mHapticSwitch.setPadding(0, dp(6), 0, dp(6));
+        mHapticSwitch.setMinHeight(dp(48));
+        mHapticSwitch.setSwitchPadding(dp(8));
         mHapticSwitch.setOnCheckedChangeListener((v, checked) -> {
             if (mIsProgrammaticChange) return;
             if (mActiveButton != null) {
@@ -650,7 +652,7 @@ public final class HudPropertyInspectorView extends LinearLayout {
                 if (mCallback != null) mCallback.onModelChanged(mActiveButton);
             }
         });
-        content.addView(mHapticSwitch);
+        content.addView(mHapticSwitch, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
         mScrollView.addView(pages);
         addView(mScrollView, new LayoutParams(dp(280), dp(320)));
