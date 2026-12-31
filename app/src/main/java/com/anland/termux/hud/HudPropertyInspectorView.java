@@ -782,7 +782,7 @@ public final class HudPropertyInspectorView extends LinearLayout {
         boolean isStandardBtn = HudButton.WIDGET_STANDARD.equals(b.widgetType);
         mConditionButton.setVisibility(isStandardBtn ? VISIBLE : GONE);
         boolean canRepeat = isStandardBtn && !b.sendOnRelease && b.action != null
-                && HudAction.TYPE_KEY.equals(b.action.type) && b.action.code > 0;
+                && b.action.canRepeatWhileHeld();
         boolean repeatEnabled = canRepeat && b.action.repeat;
         if (repeatEnabled && b.longPressAction != null) {
             b.longPressAction = null;

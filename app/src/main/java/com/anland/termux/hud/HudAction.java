@@ -61,6 +61,24 @@ public final class HudAction {
         return a;
     }
 
+    /**
+     * Returns whether this action has a press and release lifecycle that can
+     * be held by a standard HUD button.
+     */
+    public boolean canRepeatWhileHeld() {
+        if (TYPE_KEY.equals(type) || TYPE_MODIFIER.equals(type)) return code > 0;
+        return TYPE_SYSTEM.equals(type) && mouseButtonCode() >= 0;
+    }
+
+    /** Returns the Linux input code for a mouse button system action. */
+    public int mouseButtonCode() {
+        if (!TYPE_SYSTEM.equals(type)) return -1;
+        if ("mouse_left".equals(systemCommand)) return 0x110;
+        if ("mouse_right".equals(systemCommand)) return 0x111;
+        if ("mouse_middle".equals(systemCommand)) return 0x112;
+        return -1;
+    }
+
     static boolean isRemovedDeckCommand(JSONObject obj) {
         if (obj == null || !TYPE_SYSTEM.equals(obj.optString("type"))) return false;
         String command = obj.optString("command");
@@ -81,6 +99,7 @@ public final class HudAction {
             obj.put("text", text);
         } else if (TYPE_SYSTEM.equals(type)) {
             obj.put("command", systemCommand);
+            obj.put("repeat", repeat);
         }
         return obj;
     }

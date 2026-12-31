@@ -102,8 +102,7 @@ public final class HudFreeformButtonView extends View {
 
     private boolean isRepeatable() {
         return mModel != null && !mModel.sendOnRelease && mModel.action != null
-                && HudAction.TYPE_KEY.equals(mModel.action.type)
-                && mModel.action.code > 0 && mModel.action.repeat;
+                && mModel.action.canRepeatWhileHeld() && mModel.action.repeat;
     }
 
     private void releaseHeldPrimaryAction() {

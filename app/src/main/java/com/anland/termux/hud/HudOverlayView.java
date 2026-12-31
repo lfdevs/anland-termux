@@ -166,7 +166,10 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
         @Override
         public void onButtonPress(HudButton btn, boolean isDown) {
             if (btn == null || (mIsEditMode && isDown)) return;
-            if (HudAction.TYPE_MODIFIER.equals(btn.action.type)) {
+            if (btn.action == null) return;
+            if (btn.action.repeat && btn.action.canRepeatWhileHeld()) {
+                dispatchHeldHudAction(btn.action, isDown);
+            } else if (HudAction.TYPE_MODIFIER.equals(btn.action.type)) {
                 if (isDown) toggleModifier(btn.action.code);
             } else if (HudAction.TYPE_KEY.equals(btn.action.type)) {
                 if (mHost != null && btn.action.code > 0) mHost.sendKey(isDown ? 0 : 1, btn.action.code);
@@ -1801,17 +1804,24 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
             else if ("toggle_vk".equals(action.systemCommand)) mHost.toggleVirtualKeyboard();
             else if ("toggle_hud_hidden".equals(action.systemCommand)) toggleHudHidden();
             else if ("open_settings".equals(action.systemCommand)) mHost.openSettings();
-            else if ("mouse_left".equals(action.systemCommand)) {
-                mHost.sendMouseButton(0x110, true);
-                postDelayed(() -> mHost.sendMouseButton(0x110, false), 50);
-            } else if ("mouse_right".equals(action.systemCommand)) {
-                mHost.sendMouseButton(0x111, true);
-                postDelayed(() -> mHost.sendMouseButton(0x111, false), 50);
-            } else if ("mouse_middle".equals(action.systemCommand)) {
-                mHost.sendMouseButton(0x112, true);
-                postDelayed(() -> mHost.sendMouseButton(0x112, false), 50);
-            }
+            else if (action.mouseButtonCode() >= 0) sendMouseButtonClick(action.mouseButtonCode());
         }
+    }
+
+    private void dispatchHeldHudAction(HudAction action, boolean isDown) {
+        if (action == null || mHost == null) return;
+        if (HudAction.TYPE_KEY.equals(action.type)
+                || HudAction.TYPE_MODIFIER.equals(action.type)) {
+            if (action.code > 0) mHost.sendKey(isDown ? 0 : 1, action.code);
+        } else if (HudAction.TYPE_SYSTEM.equals(action.type)) {
+            int button = action.mouseButtonCode();
+            if (button >= 0) mHost.sendMouseButton(button, isDown);
+        }
+    }
+
+    private void sendMouseButtonClick(int button) {
+        mHost.sendMouseButton(button, true);
+        postDelayed(() -> mHost.sendMouseButton(button, false), 50);
     }
 
     private int dp(int val) {

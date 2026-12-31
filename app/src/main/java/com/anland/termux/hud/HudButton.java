@@ -220,8 +220,10 @@ public final class HudButton {
             // Preserve the old hard-coded keyboard hold as an ordinary editable binding.
             b.longPressAction = HudAction.system("toggle_hud_hidden");
         }
-        // Hold-to-repeat owns the primary key's press lifecycle, so it cannot
-        // also run a separate long-press action.
+        // Hold-to-repeat owns the primary action's press lifecycle, so it cannot
+        // also run a separate long-press action. Unsupported legacy repeat
+        // values are cleared because those actions still use their old path.
+        if (!b.action.canRepeatWhileHeld()) b.action.repeat = false;
         if (b.action.repeat) b.longPressAction = null;
         b.longPressMs = Math.max(LONG_PRESS_MIN_MS,
                 Math.min(LONG_PRESS_MAX_MS, obj.optInt("long_press_ms", 1000)));
