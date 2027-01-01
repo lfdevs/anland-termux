@@ -12,7 +12,9 @@ import android.graphics.DashPathEffect;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Typeface;
+import android.view.GestureDetector;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
@@ -109,7 +111,7 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
 
     // UI Sub-containers
     private FrameLayout mFloatingContainer;
-    private LinearLayout mTopToolbar;
+    private EditorToolbar mTopToolbar;
     private HudPropertyInspectorView mInspectorView;
 
     /* ---- Layout lifecycle bookkeeping -----------------------------------
@@ -506,17 +508,15 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
 
     public void applySystemInsets(WindowInsetsCompat insets) {
         if (insets != null) {
-            Insets statusCutout = insets.getInsetsIgnoringVisibility(
-                    WindowInsetsCompat.Type.statusBars() | WindowInsetsCompat.Type.displayCutout());
-            Insets nav = insets.getInsetsIgnoringVisibility(
-                    WindowInsetsCompat.Type.navigationBars());
+            Insets system = insets.getInsetsIgnoringVisibility(
+                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
             DisplayCutoutCompat cutout = insets.getDisplayCutout();
             int cutoutTop = cutout != null ? cutout.getSafeInsetTop() : 0;
 
-            mInsetTop = Math.max(getSystemStatusBarHeight(getContext()), Math.max(statusCutout.top, cutoutTop));
-            mInsetLeft = statusCutout.left;
-            mInsetRight = statusCutout.right;
-            mInsetBottom = Math.max(getSystemNavigationBarHeight(getContext()), nav.bottom);
+            mInsetTop = Math.max(getSystemStatusBarHeight(getContext()), Math.max(system.top, cutoutTop));
+            mInsetLeft = system.left;
+            mInsetRight = system.right;
+            mInsetBottom = Math.max(getSystemNavigationBarHeight(getContext()), system.bottom);
             updateToolbarMargins();
             invalidate();
         }
@@ -537,12 +537,12 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
                 if (isLandscape) {
                     lp.width = ViewGroup.LayoutParams.WRAP_CONTENT;
                     lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-                    lp.setMargins(0, Math.max(dp(8), mInsetTop), 0, 0);
+                    lp.setMargins(mInsetLeft, Math.max(dp(8), mInsetTop), mInsetRight, mInsetBottom);
                 } else {
                     lp.width = ViewGroup.LayoutParams.MATCH_PARENT;
                     lp.gravity = Gravity.TOP;
                     int topMargin = Math.max(dp(36), mInsetTop + dp(6));
-                    lp.setMargins(dp(10) + mInsetLeft, topMargin, dp(10) + mInsetRight, 0);
+                    lp.setMargins(dp(10) + mInsetLeft, topMargin, dp(10) + mInsetRight, mInsetBottom);
                 }
                 mTopToolbar.setLayoutParams(lp);
             }
@@ -750,8 +750,8 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
         rebuildActiveLayout();
     }
 
-    private LinearLayout createTopToolbar() {
-        LinearLayout bar = new LinearLayout(getContext());
+    private EditorToolbar createTopToolbar() {
+        EditorToolbar bar = new EditorToolbar();
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setBackground(M3.shape(getContext(), M3.RADIUS_PANEL, 0xF0181825, M3.COLOR_BORDER_STRONG, 1.0f));
@@ -770,6 +770,63 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
                 M3.COLOR_ERROR, true, this::requestExit);
 
         return bar;
+    }
+
+    private final class EditorToolbar extends LinearLayout {
+        private final GestureDetector mLongPressDetector;
+        private boolean mDragging;
+        private int mDragPointerId;
+        private float mDragOffsetX;
+        private float mDragOffsetY;
+
+        EditorToolbar() {
+            super(HudOverlayView.this.getContext());
+            mLongPressDetector = new GestureDetector(getContext(), new GestureDetector.SimpleOnGestureListener() {
+                @Override
+                public void onLongPress(MotionEvent event) {
+                    if (!isShown()) return;
+
+                    mDragging = true;
+                    mDragPointerId = event.getPointerId(0);
+                    mDragOffsetX = event.getRawX() - getX();
+                    mDragOffsetY = event.getRawY() - getY();
+
+                    // Release the pressed button before taking over the gesture.
+                    MotionEvent cancel = MotionEvent.obtain(event);
+                    cancel.setAction(MotionEvent.ACTION_CANCEL);
+                    EditorToolbar.super.dispatchTouchEvent(cancel);
+                    cancel.recycle();
+                    performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                }
+            });
+            mLongPressDetector.setOnDoubleTapListener(null);
+        }
+
+        @Override
+        public boolean dispatchTouchEvent(MotionEvent event) {
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) mDragging = false;
+            mLongPressDetector.onTouchEvent(event);
+            if (!mDragging) {
+                super.dispatchTouchEvent(event);
+            } else if (action == MotionEvent.ACTION_MOVE && event.getPointerId(0) == mDragPointerId) {
+                moveWithinBounds(event.getRawX() - mDragOffsetX, event.getRawY() - mDragOffsetY);
+            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                mDragging = false;
+            }
+            return true;
+        }
+
+        void moveWithinBounds(float x, float y) {
+            int availableX = Math.max(0, HudOverlayView.this.getWidth() - getWidth());
+            int availableY = Math.max(0, HudOverlayView.this.getHeight() - getHeight());
+            float minX = Math.min(mInsetLeft, availableX);
+            float maxX = Math.max(minX, availableX - mInsetRight);
+            float minY = Math.min(mInsetTop, availableY);
+            float maxY = Math.max(minY, availableY - mInsetBottom);
+            setX(Math.max(minX, Math.min(x, maxX)));
+            setY(Math.max(minY, Math.min(y, maxY)));
+        }
     }
 
     private LinearLayout.LayoutParams createToolButtonLayoutParams(boolean hasLeftMargin) {
@@ -1097,6 +1154,14 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
             if (mSelectedButton != null) placeInspector(mSelectedButton);
             else if (mInspectorView != null) mInspectorView.adaptSize(getWidth(), getHeight());
         });
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        if (mTopToolbar != null && mTopToolbar.getVisibility() == VISIBLE) {
+            mTopToolbar.moveWithinBounds(mTopToolbar.getX(), mTopToolbar.getY());
+        }
     }
 
     @Override
