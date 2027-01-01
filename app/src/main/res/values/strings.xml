@@ -293,6 +293,7 @@
     <string name='hud_overlay_toolbar_save'>SAVE</string>
     <string name='hud_overlay_toolbar_add'>ADD</string>
     <string name='hud_overlay_toolbar_layout'>LAYOUT</string>
+    <string name='hud_overlay_toolbar_snap'>SNAP</string>
     <string name='hud_overlay_toolbar_exit'>EXIT</string>
     <string name='hud_overlay_copy_portrait_here'>Copy Portrait Layout Here</string>
     <string name='hud_overlay_copy_landscape_here'>Copy Landscape Layout Here</string>

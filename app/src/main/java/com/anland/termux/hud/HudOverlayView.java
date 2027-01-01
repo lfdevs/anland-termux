@@ -5,6 +5,7 @@ import com.anland.termux.theme.M3;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -12,12 +13,15 @@ import android.graphics.DashPathEffect;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.InsetDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.TextUtils;
 import android.text.style.ForegroundColorSpan;
 import android.util.Log;
+import android.util.StateSet;
 import android.util.TypedValue;
 import android.view.GestureDetector;
 import android.view.Gravity;
@@ -33,6 +37,7 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.widget.ToggleButton;
 
 import androidx.core.graphics.Insets;
 import androidx.core.view.DisplayCutoutCompat;
@@ -76,6 +81,7 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
     private static final String PREF_KEY_PROFILE = "hud_layout_profile_v2";
     /** Long-pressing the KB key hides every HUD control but the KB key itself. */
     private static final String PREF_KEY_HUD_HIDDEN = "hud_hidden_mode";
+    private static final String PREF_KEY_SNAP_ENABLED = "hud_snap_enabled";
 
     private final HudHost mHost;
     private final SharedPreferences mPrefs;
@@ -124,6 +130,7 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
     // UI Sub-containers
     private FrameLayout mFloatingContainer;
     private EditorToolbar mTopToolbar;
+    private ToggleButton mSnapButton;
     private HudPropertyInspectorView mInspectorView;
 
     /* ---- Layout lifecycle bookkeeping -----------------------------------
@@ -347,6 +354,9 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
         }
         mHudHidden = mPrefs.getBoolean(PREF_KEY_HUD_HIDDEN, false);
         mLayoutSlot = Math.max(0, Math.min(2, mPrefs.getInt(PREF_KEY_LAYOUT_SLOT, 0)));
+        if (mSnapButton != null) {
+            mSnapButton.setChecked(mPrefs.getBoolean(PREF_KEY_SNAP_ENABLED, true));
+        }
         if (mFloatingContainer != null) {
             rebuildActiveLayout();
         }
@@ -779,11 +789,41 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
 
         addTool(bar, getContext().getString(R.string.hud_overlay_toolbar_layout),
                 Color.WHITE, true, this::showLayoutOptionsChooser);
+        mSnapButton = createSnapButton();
+        bar.addView(mSnapButton, createToolButtonLayoutParams(true));
         // EXIT prompts for saving first.
         addTool(bar, getContext().getString(R.string.hud_overlay_toolbar_exit),
                 M3.COLOR_ERROR, true, this::requestExit);
 
         return bar;
+    }
+
+    private ToggleButton createSnapButton() {
+        ToggleButton button = new ToggleButton(getContext(), null, android.R.attr.buttonBarButtonStyle);
+        CharSequence label = getContext().getText(R.string.hud_overlay_toolbar_snap);
+        button.setTextOn(label);
+        button.setTextOff(label);
+
+        int[] checked = {android.R.attr.state_checked};
+        StateListDrawable background = new StateListDrawable();
+        background.addState(checked, M3.createRippleDrawable(getContext(), M3.RADIUS_CHIP,
+                M3.COLOR_PRIMARY_CONTAINER, 0x5580DEEA, M3.COLOR_PRIMARY));
+        background.addState(StateSet.WILD_CARD, createToolButtonBackground());
+        button.setBackground(background);
+        styleToolButton(button, label);
+        button.setTextColor(new ColorStateList(new int[][] {checked, StateSet.WILD_CARD},
+                new int[] {M3.COLOR_PRIMARY, Color.WHITE}));
+
+        button.setChecked(mPrefs.getBoolean(PREF_KEY_SNAP_ENABLED, true));
+        button.setOnClickListener(v -> {
+            mPrefs.edit().putBoolean(PREF_KEY_SNAP_ENABLED, button.isChecked()).apply();
+            if (!button.isChecked()) {
+                clearGuides();
+                mWasSnapped = false;
+                invalidate();
+            }
+        });
+        return button;
     }
 
     private final class EditorToolbar extends LinearLayout {
@@ -1161,7 +1201,7 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
 
     /**
      * Append a button to the editor toolbar. Used by the floating-control editor
-     * to expose the keyboard layer next to SAVE / ADD / SNAP / LAYOUT / EXIT.
+     * to expose the keyboard layer next to SAVE / ADD / LAYOUT / SNAP / EXIT.
      */
     public Button addToolbarButton(CharSequence label, Runnable onClick) {
         if (mTopToolbar == null) return null;
@@ -1171,7 +1211,9 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
     /** One toolbar button; every button in the editor bar is built like this. */
     private Button addTool(LinearLayout bar, CharSequence label, int textColor,
                            boolean hasLeftMargin, Runnable onClick) {
-        Button b = createToolButton(label.toString());
+        Button b = new Button(getContext(), null, android.R.attr.buttonBarButtonStyle);
+        b.setBackground(createToolButtonBackground());
+        styleToolButton(b, label);
         b.setTextColor(textColor);
         if (onClick != null) b.setOnClickListener(v -> onClick.run());
         bar.addView(b, createToolButtonLayoutParams(hasLeftMargin));
@@ -1208,24 +1250,21 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
         return null;
     }
 
-    // Material-style flat button. All top-bar buttons share the rounded
-    // 8dp Material surface, the same corner radius the rest of the
-    // editor UI uses. Background is a subtle translucent white so the
-    // chrome blends with the dark scrim above Niri.
-    private Button createToolButton(String label) {
-        Button b = new Button(getContext(), null, android.R.attr.buttonBarButtonStyle);
+    private Drawable createToolButtonBackground() {
+        return M3.createRippleDrawable(getContext(), M3.RADIUS_CHIP,
+                0x22FFFFFF, 0x44FFFFFF, M3.COLOR_BORDER_SUBTLE);
+    }
+
+    private void styleToolButton(Button b, CharSequence label) {
         b.setText(label);
         b.setAllCaps(true);
         b.setTextSize(11f);
         b.setTypeface(Typeface.DEFAULT_BOLD);
-        b.setTextColor(Color.WHITE);
-        b.setBackground(M3.createRippleDrawable(getContext(), M3.RADIUS_CHIP, 0x22FFFFFF, 0x44FFFFFF, M3.COLOR_BORDER_SUBTLE));
-        b.setPadding(dp(10), dp(4), dp(10), dp(4));
+        b.setPadding(dp(4), dp(4), dp(4), dp(4));
         b.setGravity(Gravity.CENTER);
         b.setSingleLine(true);
         b.setMinWidth(dp(44));
         b.setMinHeight(dp(30));
-        return b;
     }
 
     @Override
@@ -1600,7 +1639,7 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
                                 view.getWidth(), view.getHeight()));
                     }
 
-                    if (mDropTargetGroup == null) {
+                    if (mSnapButton.isChecked() && mDropTargetGroup == null) {
                         RectF candidate = new RectF(targetX, targetY,
                                 targetX + view.getWidth(), targetY + view.getHeight());
                         List<RectF> siblings = getSiblingBounds(model);
@@ -1621,6 +1660,9 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
                             view.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
                         }
                         mWasSnapped = isSnapped;
+                    } else if (mDropTargetGroup == null) {
+                        snappedX = Math.max(0, Math.min(getWidth() - view.getWidth(), targetX));
+                        snappedY = Math.max(0, Math.min(getHeight() - view.getHeight(), targetY));
                     }
 
                     view.setX(snappedX);

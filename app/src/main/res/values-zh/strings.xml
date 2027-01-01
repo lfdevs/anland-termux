@@ -293,6 +293,7 @@
     <string name='hud_overlay_toolbar_save'>保存</string>
     <string name='hud_overlay_toolbar_add'>添加</string>
     <string name='hud_overlay_toolbar_layout'>布局</string>
+    <string name='hud_overlay_toolbar_snap'>磁吸</string>
     <string name='hud_overlay_toolbar_exit'>退出</string>
     <string name='hud_overlay_copy_portrait_here'>将竖屏布局复制到此处</string>
     <string name='hud_overlay_copy_landscape_here'>将横屏布局复制到此处</string>

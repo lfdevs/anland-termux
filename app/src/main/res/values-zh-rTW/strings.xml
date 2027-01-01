@@ -293,6 +293,7 @@
     <string name='hud_overlay_toolbar_save'>儲存</string>
     <string name='hud_overlay_toolbar_add'>新增</string>
     <string name='hud_overlay_toolbar_layout'>配置</string>
+    <string name='hud_overlay_toolbar_snap'>磁吸</string>
     <string name='hud_overlay_toolbar_exit'>離開</string>
     <string name='hud_overlay_copy_portrait_here'>將直向配置複製到此處</string>
     <string name='hud_overlay_copy_landscape_here'>將橫向配置複製到此處</string>
