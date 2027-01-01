@@ -13,7 +13,10 @@ import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.InsetDrawable;
+import android.text.SpannableString;
+import android.text.Spanned;
 import android.text.TextUtils;
+import android.text.style.ForegroundColorSpan;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.GestureDetector;
@@ -857,13 +860,18 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
                 ? R.string.hud_overlay_copy_portrait_here
                 : R.string.hud_overlay_copy_landscape_here);
 
-        final String[] options = new String[] {
+        SpannableString clearOption = new SpannableString(
+                getContext().getText(R.string.hud_overlay_clear_active_layout));
+        clearOption.setSpan(new ForegroundColorSpan(M3.COLOR_ERROR), 0, clearOption.length(),
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+
+        final CharSequence[] options = new CharSequence[] {
                 getContext().getString(R.string.hud_overlay_layout_export),
                 getContext().getString(R.string.hud_overlay_layout_import),
                 copyOption,
                 getContext().getString(R.string.hud_overlay_productivity_preset),
                 getContext().getString(R.string.hud_overlay_user_portrait_hotkeys_layout),
-                getContext().getString(R.string.hud_overlay_clear_active_layout)
+                clearOption
         };
         mInspectorView.setVisibility(GONE);
         AlertDialog dialog = styleDialog(darkDialog()
