@@ -514,7 +514,7 @@ public class MainActivity extends ComponentActivity
         content.addView(mDisconnectedScreen, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         setContentView(content);
-        setupCursorHiding();
+        updatePointerIcon();
         updateDisconnectedScreen();
         // Establish a focused descendant after attachment so the DecorView routes
         // input through the surface even while the extra-keys bar is hidden.
@@ -578,6 +578,7 @@ public class MainActivity extends ComponentActivity
 
     private void setDisconnectedScreenVisible(boolean visible) {
         mDisconnectedScreen.setVisibility(visible ? View.VISIBLE : View.GONE);
+        updatePointerIcon();
         mRoot.setImportantForAccessibility(visible
                 ? View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
                 : View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
@@ -589,9 +590,7 @@ public class MainActivity extends ComponentActivity
             WindowCompat.getInsetsController(getWindow(), surfaceView)
                     .hide(WindowInsetsCompat.Type.ime());
             mRoot.clearFocus();
-            surfaceView.setPointerIcon(null);
         } else {
-            setupCursorHiding();
             if (!isHudEditing() && !isInPictureInPictureMode()) surfaceView.requestFocus();
         }
         KeyInterceptor.recheck();
@@ -653,12 +652,14 @@ public class MainActivity extends ComponentActivity
         mHudOverlay.loadProfile();
         mHudOverlay.setEditMode(true);
         mHudOverlay.bringToFront();
+        updatePointerIcon();
         updateDisconnectedScreen();
     }
 
     private void finishHudEditing() {
         mHudEditorRequested = false;
         getIntent().setAction(Intent.ACTION_MAIN);
+        updatePointerIcon();
         refreshHudOverlay();
         setExtraKeysBarVisible(shouldShowBar(systemIme.isImeVisible()));
         updateDisconnectedScreen();
@@ -845,8 +846,15 @@ public class MainActivity extends ComponentActivity
         }
     }
 
-    private void setupCursorHiding() {
-        surfaceView.setPointerIcon(PointerIcon.getSystemIcon(this, PointerIcon.TYPE_NULL));
+    private void updatePointerIcon() {
+        boolean showAndroidPointer = isHudEditing() || isShowingDisconnectedScreen();
+        PointerIcon pointerIcon = showAndroidPointer
+                ? null : PointerIcon.getSystemIcon(this, PointerIcon.TYPE_NULL);
+        surfaceView.setPointerIcon(pointerIcon);
+        if (mHudOverlay != null)
+            mHudOverlay.setPointerIcon(pointerIcon);
+        if (mDisconnectedScreen != null)
+            mDisconnectedScreen.setPointerIcon(pointerIcon);
     }
 
     /* Bind hardware volume controls and media focus to the same usage as the
