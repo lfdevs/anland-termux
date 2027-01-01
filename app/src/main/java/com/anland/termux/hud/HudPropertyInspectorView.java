@@ -113,9 +113,10 @@ public final class HudPropertyInspectorView extends LinearLayout {
     private Button mBtnPickPopupAction;
     private LinearLayout mPopupActionRow;
     private LinearLayout mSuperGestureOptions;
-    // TrackPoint mode toggle row: visible only for the trackpoint widget.
-    // Two buttons (MOUSE / SCROLL) plus a small status text underneath.
+    // TrackPoint options are shared by trackpoint, touchpad, and scrollbar widgets.
+    // The mode section is hidden for touchpads because they have no selectable mode.
     private LinearLayout mTrackPointOptions;
+    private LinearLayout mTrackPointModeSection;
     private Button mBtnTrackPointMode;
     private SeekBar mTrackSensitivitySeekBar;
     private EditText mTrackSensitivityInput;
@@ -560,7 +561,9 @@ public final class HudPropertyInspectorView extends LinearLayout {
         mTrackPointOptions = new LinearLayout(getContext());
         mTrackPointOptions.setOrientation(VERTICAL);
         mTrackPointOptions.setPadding(0, dp(6), 0, 0);
-        mTrackPointOptions.addView(createSectionLabel(getString(R.string.hud_trackpoint_mode)));
+        mTrackPointModeSection = new LinearLayout(getContext());
+        mTrackPointModeSection.setOrientation(VERTICAL);
+        mTrackPointModeSection.addView(createSectionLabel(getString(R.string.hud_trackpoint_mode)));
         mBtnTrackPointMode = createBadgeButton(getString(R.string.hud_mode_mouse));
         mBtnTrackPointMode.setOnClickListener(v -> {
             if (mActiveButton == null) return;
@@ -584,7 +587,8 @@ public final class HudPropertyInspectorView extends LinearLayout {
             mBtnTrackPointMode.setText(trackpointModeLabel(next));
             if (mCallback != null) mCallback.onModelChanged(mActiveButton);
         });
-        mTrackPointOptions.addView(createLabelValueRow(getString(R.string.hud_mode), null, mBtnTrackPointMode));
+        mTrackPointModeSection.addView(createLabelValueRow(getString(R.string.hud_mode), null, mBtnTrackPointMode));
+        mTrackPointOptions.addView(mTrackPointModeSection);
 
         mTrackSensitivitySeekBar = new SeekBar(getContext());
         mTrackSensitivityInput = createExactNumberInput();
@@ -837,11 +841,11 @@ public final class HudPropertyInspectorView extends LinearLayout {
         if (mTrackPointOptions != null) {
             mTrackPointOptions.setVisibility((isTrackpoint || isTouchpad || isScrollBar) ? VISIBLE : GONE);
             if (isTrackpoint || isTouchpad || isScrollBar) {
-                mBtnTrackPointMode.setVisibility(isTouchpad ? GONE : VISIBLE);
+                mTrackPointModeSection.setVisibility(isTouchpad ? GONE : VISIBLE);
                 if (isScrollBar) {
                     boolean isVert = !"horizontal".equalsIgnoreCase(b.trackpointMode);
                     mBtnTrackPointMode.setText(getString(isVert ? R.string.hud_orientation_vertical : R.string.hud_orientation_horizontal));
-                } else {
+                } else if (isTrackpoint) {
                     String mode = b.trackpointMode != null ? b.trackpointMode : HudButton.MODE_MOUSE;
                     mBtnTrackPointMode.setText(trackpointModeLabel(mode));
                 }
