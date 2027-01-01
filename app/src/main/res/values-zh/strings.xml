@@ -57,14 +57,14 @@
     <string name="accessibility_filter_win_key_hint">将 Win/Meta 键及带 Meta 修饰的快捷键交给 Android 处理。需要启用无障碍服务。</string>
 
     <!-- Extra keys bar -->
-    <string name="extra_keys_switch">扩展按键栏（特殊按键）</string>
-    <string name="extra_keys_hint">显示类似 Termux 的底部按键栏，包含 ESC/TAB/CTRL/ALT/方向键/PgUp 等。显示区域会缩小以腾出空间，按键栏会随软键盘一起升起。下次返回桌面视图时生效。</string>
+    <string name="extra_keys_switch">扩展按键栏</string>
+    <string name="extra_keys_hint">显示类似 Termux 的底部按键栏，包含 ESC/TAB/CTRL/ALT/方向键/PgUp 等。</string>
     <string name="auto_show_switch">随软键盘自动显示扩展按键</string>
     <string name="auto_show_hint">开启时，扩展按键栏会跟随软键盘显示或隐藏。关闭时，软键盘不会改变按键栏状态；可在设置中或通过已配置的用户操作手动切换。</string>
 
     <!-- Custom layout editor -->
     <string name="btn_load_default">加载默认模板</string>
-    <string name="btn_load_file">从文件加载…</string>
+    <string name="btn_load_file">从文件加载</string>
     <string name="layout_hint">以 JSON 定义扩展按键栏：\"rows\" 是行的数组，每行又是按键的数组。每个按键都有 \"label\" 和 \"type\"（key/text/modifier/keyboard/vkeyboard/settings）。\"key\"/\"modifier\" 需要 evdev 的 \"code\"；\"text\" 需要 \"text\"；任意按键可添加 \"repeat\":true 或嵌套的 \"popup\"。无效的 JSON 会回退到默认布局。下次返回桌面时生效。</string>
     <string name="layout_status_default">正在使用内置默认布局</string>
     <string name="layout_status_valid">✓ 布局有效</string>
@@ -95,7 +95,7 @@
 
     <!-- Connection -->
     <string name="socket_path_label">守护进程套接字路径</string>
-    <string name="root_switch">使用 root 连接（辅助程序）</string>
+    <string name="root_switch">使用 root 连接</string>
     <string name="root_hint">启动一个 root 辅助程序（su）连接到套接字，并将连接传回应用。下次连接时生效（请重新打开应用）。</string>
     <string name="mic_switch">将麦克风转发到桌面</string>
     <string name="mic_hint">桌面音频始终通过本设备的扬声器播放。启用此项还会把麦克风反向发送到桌面。下次连接时生效（请重新打开应用）。</string>
@@ -104,8 +104,8 @@
     <string name="audio_keepalive_switch">音频保活</string>
     <string name="audio_keepalive_hint">保持音频输出流持续活跃，让 Linux 的短促系统音（音量提示、按键音）始终即时播放；会略增待机功耗。关闭时桌面静默约1.5秒后音频通路自动休眠，下次出声时自动唤醒。开启后若听感延迟不合预期，可能需要配合调整下方的「音频延迟」预设。</string>
     <string name="audio_latency_title">音频延迟</string>
-    <string name="latency_speaker_label">扬声器（桌面 → 手机）</string>
-    <string name="latency_mic_label">麦克风（手机 → 桌面）</string>
+    <string name="latency_speaker_label">扬声器（桌面 → Android）</string>
+    <string name="latency_mic_label">麦克风（Android → 桌面）</string>
     <string name="latency_hint">更低的预设可降低延迟，但在设备繁忙时可能造成杂音/丢帧。返回桌面视图时生效。</string>
 
     <!-- Resolution -->
@@ -297,7 +297,7 @@
     <string name='hud_overlay_toolbar_exit'>退出</string>
     <string name='hud_overlay_copy_portrait_here'>将竖屏布局复制到此处</string>
     <string name='hud_overlay_copy_landscape_here'>将横屏布局复制到此处</string>
-    <string name='hud_overlay_productivity_preset'>桌面 / 办公预设（10% 内缩）</string>
+    <string name='hud_overlay_productivity_preset'>桌面 / 办公预设</string>
     <string name='hud_overlay_user_portrait_hotkeys_layout'>竖屏快捷键预设</string>
     <string name='hud_overlay_clear_active_layout'>清空当前布局</string>
     <string name='hud_overlay_layout_options_title'>布局选项与预设</string>
@@ -310,7 +310,7 @@
     <string name='hud_overlay_layout_export_failed'>无法导出布局。</string>
     <string name='hud_overlay_layout_import_failed'>无法导入布局。</string>
     <string name='hud_overlay_copied'>已复制布局</string>
-    <string name='hud_overlay_productivity_preset_loaded'>已载入桌面 / 办公预设（10% 内缩）</string>
+    <string name='hud_overlay_productivity_preset_loaded'>已载入桌面 / 办公预设</string>
     <string name='hud_overlay_user_portrait_layout_loaded'>已载入竖屏快捷键预设</string>
     <string name='hud_overlay_layout_cleared'>已清空布局</string>
     <string name='hud_overlay_add_standard_key_button'>标准按键</string>
