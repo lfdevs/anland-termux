@@ -12,9 +12,13 @@ import android.graphics.DashPathEffect;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Typeface;
+import android.graphics.drawable.InsetDrawable;
+import android.text.TextUtils;
+import android.util.TypedValue;
 import android.view.GestureDetector;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
+import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
@@ -23,6 +27,7 @@ import android.view.WindowInsets;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.core.graphics.Insets;
@@ -847,9 +852,6 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
                 : R.string.hud_overlay_copy_landscape_here);
 
         final String[] options = new String[] {
-                getContext().getString(R.string.hud_layout_1),
-                getContext().getString(R.string.hud_layout_2),
-                getContext().getString(R.string.hud_layout_3),
                 copyOption,
                 getContext().getString(R.string.hud_overlay_productivity_preset),
                 getContext().getString(R.string.hud_overlay_user_portrait_hotkeys_layout),
@@ -858,60 +860,102 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
         mInspectorView.setVisibility(GONE);
         AlertDialog dialog = styleDialog(darkDialog()
                 .setTitle(R.string.hud_overlay_layout_options_title)
-                .setItems(options, (d, which) -> {
-                    if (!mIsEditMode) return;
-                    if (which < 3) {
-                        switchLayoutSlot(which);
-                        return;
-                    }
-                    which -= 3;
-                    mHasUnsavedChanges = true;
-                    HudLayout dst = getActiveLayout();
-                    if (which == 0) {
-                        // Copy from opposite layout
-                        HudLayout src = mProfile.getLayout(mLayoutSlot, !isLandscape, false);
-                        dst.floatingButtons.clear();
-                        for (HudButton b : src.floatingButtons) {
-                            dst.floatingButtons.add(b.duplicate());
-                        }
-                        selectButton(null, null);
-                        rebuildActiveLayout();
-                        Toast.makeText(getContext(), R.string.hud_overlay_copied, Toast.LENGTH_SHORT).show();
-                    } else if (which == 1) {
-                        // Load Desktop / Productivity Preset (10% Inset)
-                        dst.floatingButtons.clear();
-                        HudLayout preset = HudLayoutProfile.createProductivityLayout(isLandscape);
-                        for (HudButton b : preset.floatingButtons) {
-                            dst.floatingButtons.add(b.duplicate());
-                        }
-                        selectButton(null, null);
-                        rebuildActiveLayout();
-                        Toast.makeText(getContext(), R.string.hud_overlay_productivity_preset_loaded, Toast.LENGTH_SHORT).show();
-                    } else if (which == 2) {
-                        // Load User Portrait Hotkeys Layout
-                        dst.floatingButtons.clear();
-                        HudLayout preset = HudLayoutProfile.createDefaultPortraitLayout();
-                        for (HudButton b : preset.floatingButtons) {
-                            dst.floatingButtons.add(b.duplicate());
-                        }
-                        selectButton(null, null);
-                        rebuildActiveLayout();
-                        Toast.makeText(getContext(), R.string.hud_overlay_user_portrait_layout_loaded, Toast.LENGTH_SHORT).show();
-                    } else if (which == 3) {
-                        // Clear
-                        dst.floatingButtons.clear();
-                        selectButton(null, null);
-                        rebuildActiveLayout();
-                        Toast.makeText(getContext(), R.string.hud_overlay_layout_cleared, Toast.LENGTH_SHORT).show();
-                    }
-                    d.dismiss();
-                })
+                .setItems(options, null)
                 .setOnDismissListener(d -> {
                     if (mSelectedButton != null) mInspectorView.setVisibility(VISIBLE);
                 })
                 .setNegativeButton(R.string.hud_overlay_cancel, null)
                 .create());
+        dialog.getListView().addHeaderView(createLayoutSlotRow(dialog), null, false);
+        dialog.getListView().setItemsCanFocus(true);
+        dialog.getListView().setOnItemClickListener((parent, view, position, id) -> {
+            if (mIsEditMode) {
+                int which = position - dialog.getListView().getHeaderViewsCount();
+                mHasUnsavedChanges = true;
+                HudLayout dst = getActiveLayout();
+                if (which == 0) {
+                    // Copy from opposite layout
+                    HudLayout src = mProfile.getLayout(mLayoutSlot, !isLandscape, false);
+                    dst.floatingButtons.clear();
+                    for (HudButton b : src.floatingButtons) {
+                        dst.floatingButtons.add(b.duplicate());
+                    }
+                    selectButton(null, null);
+                    rebuildActiveLayout();
+                    Toast.makeText(getContext(), R.string.hud_overlay_copied, Toast.LENGTH_SHORT).show();
+                } else if (which == 1) {
+                    // Load Desktop / Productivity Preset (10% Inset)
+                    dst.floatingButtons.clear();
+                    HudLayout preset = HudLayoutProfile.createProductivityLayout(isLandscape);
+                    for (HudButton b : preset.floatingButtons) {
+                        dst.floatingButtons.add(b.duplicate());
+                    }
+                    selectButton(null, null);
+                    rebuildActiveLayout();
+                    Toast.makeText(getContext(), R.string.hud_overlay_productivity_preset_loaded, Toast.LENGTH_SHORT).show();
+                } else if (which == 2) {
+                    // Load User Portrait Hotkeys Layout
+                    dst.floatingButtons.clear();
+                    HudLayout preset = HudLayoutProfile.createDefaultPortraitLayout();
+                    for (HudButton b : preset.floatingButtons) {
+                        dst.floatingButtons.add(b.duplicate());
+                    }
+                    selectButton(null, null);
+                    rebuildActiveLayout();
+                    Toast.makeText(getContext(), R.string.hud_overlay_user_portrait_layout_loaded, Toast.LENGTH_SHORT).show();
+                } else if (which == 3) {
+                    // Clear
+                    dst.floatingButtons.clear();
+                    selectButton(null, null);
+                    rebuildActiveLayout();
+                    Toast.makeText(getContext(), R.string.hud_overlay_layout_cleared, Toast.LENGTH_SHORT).show();
+                }
+            }
+            dialog.dismiss();
+        });
         dialog.show();
+    }
+
+    private View createLayoutSlotRow(AlertDialog dialog) {
+        Context context = dialog.getContext();
+        LinearLayout row = (LinearLayout) LayoutInflater.from(context)
+                .inflate(R.layout.hud_layout_slot_row, dialog.getListView(), false);
+        TextView label = row.findViewById(R.id.hud_layout_slot_label);
+        // Draw the border inside the touch target to keep it closer to the text.
+        int borderInset = dp(6);
+        int textPadding = dp(2);
+
+        for (int slot = 0; slot < 3; slot++) {
+            final int slotIndex = slot;
+            boolean active = slot == mLayoutSlot;
+            Button button = new Button(context, null, android.R.attr.buttonBarButtonStyle);
+            button.setText(context.getString(R.string.hud_overlay_layout_slot_button, slot + 1));
+            button.setTextSize(TypedValue.COMPLEX_UNIT_PX, label.getTextSize());
+            button.setTypeface(Typeface.DEFAULT_BOLD);
+            button.setGravity(Gravity.CENTER);
+            button.setAllCaps(false);
+            button.setSingleLine(false);
+            button.setMaxLines(2);
+            button.setEllipsize(TextUtils.TruncateAt.END);
+            button.setMinHeight(dp(48));
+            button.setSelected(active);
+            button.setTextColor(active ? M3.COLOR_PRIMARY : M3.COLOR_TEXT_PRIMARY);
+            button.setBackground(new InsetDrawable(M3.createRippleDrawable(context, M3.RADIUS_CHIP,
+                    active ? M3.COLOR_PRIMARY_CONTAINER : 0x22FFFFFF,
+                    active ? 0x5580DEEA : 0x44FFFFFF,
+                    active ? M3.COLOR_PRIMARY : M3.COLOR_BORDER_SUBTLE), 0, borderInset, 0, borderInset));
+            button.setPaddingRelative(textPadding, borderInset + textPadding,
+                    textPadding, borderInset + textPadding);
+            button.setOnClickListener(v -> {
+                if (mIsEditMode) switchLayoutSlot(slotIndex);
+                dialog.dismiss();
+            });
+
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            params.setMarginStart(dp(4));
+            row.addView(button, params);
+        }
+        return row;
     }
 
     // Modal chooser for the "what kind of widget do you want to add?"
