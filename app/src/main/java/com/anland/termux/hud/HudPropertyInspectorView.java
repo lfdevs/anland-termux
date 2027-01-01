@@ -4,8 +4,12 @@ import com.anland.termux.R;
 import com.anland.termux.theme.M3;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
 import android.graphics.Typeface;
+import android.graphics.drawable.ShapeDrawable;
+import android.graphics.drawable.shapes.Shape;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.Editable;
@@ -376,8 +380,7 @@ public final class HudPropertyInspectorView extends LinearLayout {
             }
         }));
         mSizeSection.addView(createNudgeControls());
-        Button appearanceButton = createBadgeButton(getString(R.string.hud_appearance));
-        appearanceButton.setOnClickListener(v -> showPage(1));
+        Button appearanceButton = createPageEntryButton(R.string.hud_appearance, 1);
         content.addView(appearanceButton, new LinearLayout.LayoutParams(
                 LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
         mAppearancePage.addView(mSizeSection);
@@ -417,8 +420,7 @@ public final class HudPropertyInspectorView extends LinearLayout {
             bindButton(mActiveButton);
             if (mCallback != null) mCallback.onModelChanged(mActiveButton);
         });
-        mConditionButton = createBadgeButton(getString(R.string.hud_conditions));
-        mConditionButton.setOnClickListener(v -> showPage(2));
+        mConditionButton = createPageEntryButton(R.string.hud_conditions, 2);
         content.addView(mConditionButton, new LinearLayout.LayoutParams(
                 LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
@@ -1078,6 +1080,28 @@ public final class HudPropertyInspectorView extends LinearLayout {
         lp.setMargins(dp(8), dp(3), 0, dp(3));
         b.setLayoutParams(lp);
         return b;
+    }
+
+    private Button createPageEntryButton(int labelRes, int page) {
+        Button button = createBadgeButton(getString(labelRes));
+        button.setOnClickListener(v -> showPage(page));
+
+        String indicator = ">";
+        Paint textPaint = button.getPaint();
+        Paint.FontMetricsInt metrics = textPaint.getFontMetricsInt();
+        ShapeDrawable indicatorDrawable = new ShapeDrawable(new Shape() {
+            @Override
+            public void draw(Canvas canvas, Paint paint) {
+                canvas.drawText(indicator, 0, -metrics.top, paint);
+            }
+        });
+        indicatorDrawable.getPaint().set(textPaint);
+        indicatorDrawable.getPaint().setColor(button.getCurrentTextColor());
+        indicatorDrawable.setBounds(0, 0,
+                (int) Math.ceil(textPaint.measureText(indicator)), metrics.bottom - metrics.top);
+        button.setCompoundDrawablePadding(dp(8));
+        button.setCompoundDrawables(null, null, indicatorDrawable, null);
+        return button;
     }
 
     private String unassignedLabel() {
