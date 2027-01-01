@@ -53,6 +53,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
+import com.anland.termux.hud.HudLayoutDocuments;
 import com.anland.termux.hud.HudOverlayView;
 
 import java.nio.charset.StandardCharsets;
@@ -468,6 +469,7 @@ public class MainActivity extends ComponentActivity
         root.addView(virtualKeyboardView, keyboardParams);
         mHudOverlay = new HudOverlayView(this,
                 getSharedPreferences(PREFS_NAME, MODE_PRIVATE),
+                new HudLayoutDocuments(this),
                 new HudOverlayView.HudHost() {
             @Override public void sendKey(int action, int evdevCode) {
                 if (action == 0 && evdevCode == EVDEV_KEY_BRIGHTNESSUP)

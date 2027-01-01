@@ -14,6 +14,7 @@ import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.InsetDrawable;
 import android.text.TextUtils;
+import android.util.Log;
 import android.util.TypedValue;
 import android.view.GestureDetector;
 import android.view.Gravity;
@@ -33,6 +34,8 @@ import android.widget.Toast;
 import androidx.core.graphics.Insets;
 import androidx.core.view.DisplayCutoutCompat;
 import androidx.core.view.WindowInsetsCompat;
+
+import org.json.JSONException;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -73,6 +76,7 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
 
     private final HudHost mHost;
     private final SharedPreferences mPrefs;
+    private final HudLayoutDocuments mLayoutDocuments;
     private HudLayoutProfile mProfile;
 
     /** The main HUD layer, shown while the keyboard is hidden. */
@@ -291,9 +295,11 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
                     }
                 };
 
-    public HudOverlayView(Context context, SharedPreferences prefs, HudHost host) {
+    public HudOverlayView(Context context, SharedPreferences prefs, HudLayoutDocuments layoutDocuments,
+                          HudHost host) {
         super(context);
         this.mPrefs = prefs;
+        this.mLayoutDocuments = layoutDocuments;
         this.mHost = host;
         this.mSnapEngine = new SnapGeometryEngine(getResources().getDisplayMetrics().density);
 
@@ -852,6 +858,8 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
                 : R.string.hud_overlay_copy_landscape_here);
 
         final String[] options = new String[] {
+                getContext().getString(R.string.hud_overlay_layout_export),
+                getContext().getString(R.string.hud_overlay_layout_import),
                 copyOption,
                 getContext().getString(R.string.hud_overlay_productivity_preset),
                 getContext().getString(R.string.hud_overlay_user_portrait_hotkeys_layout),
@@ -871,9 +879,15 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
         dialog.getListView().setOnItemClickListener((parent, view, position, id) -> {
             if (mIsEditMode) {
                 int which = position - dialog.getListView().getHeaderViewsCount();
+                if (which == 0 || which == 1) {
+                    dialog.dismiss();
+                    if (which == 0) exportCurrentLayout();
+                    else importCurrentLayout();
+                    return;
+                }
                 mHasUnsavedChanges = true;
                 HudLayout dst = getActiveLayout();
-                if (which == 0) {
+                if (which == 2) {
                     // Copy from opposite layout
                     HudLayout src = mProfile.getLayout(mLayoutSlot, !isLandscape, false);
                     dst.floatingButtons.clear();
@@ -883,7 +897,7 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
                     selectButton(null, null);
                     rebuildActiveLayout();
                     Toast.makeText(getContext(), R.string.hud_overlay_copied, Toast.LENGTH_SHORT).show();
-                } else if (which == 1) {
+                } else if (which == 3) {
                     // Load Desktop / Productivity Preset (10% Inset)
                     dst.floatingButtons.clear();
                     HudLayout preset = HudLayoutProfile.createProductivityLayout(isLandscape);
@@ -893,7 +907,7 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
                     selectButton(null, null);
                     rebuildActiveLayout();
                     Toast.makeText(getContext(), R.string.hud_overlay_productivity_preset_loaded, Toast.LENGTH_SHORT).show();
-                } else if (which == 2) {
+                } else if (which == 4) {
                     // Load User Portrait Hotkeys Layout
                     dst.floatingButtons.clear();
                     HudLayout preset = HudLayoutProfile.createDefaultPortraitLayout();
@@ -903,7 +917,7 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
                     selectButton(null, null);
                     rebuildActiveLayout();
                     Toast.makeText(getContext(), R.string.hud_overlay_user_portrait_layout_loaded, Toast.LENGTH_SHORT).show();
-                } else if (which == 3) {
+                } else if (which == 5) {
                     // Clear
                     dst.floatingButtons.clear();
                     selectButton(null, null);
@@ -914,6 +928,30 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
             dialog.dismiss();
         });
         dialog.show();
+    }
+
+    private void exportCurrentLayout() {
+        try {
+            mLayoutDocuments.exportLayout(mLayoutSlot, mProfile.exportSlot(mLayoutSlot));
+        } catch (JSONException e) {
+            Log.w("HudOverlayView", "Could not serialize HUD layout slot", e);
+            Toast.makeText(getContext(), R.string.hud_overlay_layout_export_failed, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void importCurrentLayout() {
+        int slot = mLayoutSlot;
+        HudLayoutProfile profile = mProfile;
+        mLayoutDocuments.importLayout(document -> {
+            if (!mIsEditMode || mProfile != profile) return false;
+            profile.importSlot(document, 0, slot);
+            mHasUnsavedChanges = true;
+            if (slot == mLayoutSlot) {
+                selectButton(null, null);
+                rebuildActiveLayout();
+            }
+            return true;
+        });
     }
 
     private View createLayoutSlotRow(AlertDialog dialog) {

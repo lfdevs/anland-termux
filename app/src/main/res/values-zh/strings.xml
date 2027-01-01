@@ -302,6 +302,12 @@
     <string name='hud_overlay_layout_options_title'>布局选项与预设</string>
     <string name='hud_overlay_layout_slot_label'>布局槽位</string>
     <string name='hud_overlay_layout_slot_button'>布局 %1$d</string>
+    <string name='hud_overlay_layout_export'>导出当前布局</string>
+    <string name='hud_overlay_layout_import'>导入并替换当前布局</string>
+    <string name='hud_overlay_layout_exported'>已导出布局。</string>
+    <string name='hud_overlay_layout_imported'>已导入布局。点按“保存”以保留更改。</string>
+    <string name='hud_overlay_layout_export_failed'>无法导出布局。</string>
+    <string name='hud_overlay_layout_import_failed'>无法导入布局。</string>
     <string name='hud_overlay_copied'>已复制布局</string>
     <string name='hud_overlay_productivity_preset_loaded'>已载入桌面 / 办公预设（10% 内缩）</string>
     <string name='hud_overlay_user_portrait_layout_loaded'>已载入竖屏快捷键预设</string>
