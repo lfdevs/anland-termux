@@ -89,6 +89,10 @@ public final class HudButton {
     // Per-button haptic feedback toggle (default: enabled)
     public boolean hapticEnabled = true;
 
+    // Touchpad-only low-pass filter for small finger motion jitter. Keep the
+    // default disabled so existing layouts retain their current motion response.
+    public boolean touchpadSmoothing = false;
+
     // Independent held actions for the sliding cross; Linux keyboard arrows by default.
     public HudAction dpadUpAction = HudAction.key(103);
     public HudAction dpadDownAction = HudAction.key(108);
@@ -169,6 +173,9 @@ public final class HudButton {
             obj.put("trackpoint_sensitivity", trackpointSensitivity);
             obj.put("trackpoint_deadzone_dp", trackpointDeadzoneDp);
             obj.put("trackpoint_mode", trackpointMode != null ? trackpointMode : MODE_MOUSE);
+            if (WIDGET_TOUCHPAD.equals(widgetType)) {
+                obj.put("touchpad_smoothing", touchpadSmoothing);
+            }
         }
         if (WIDGET_DPAD.equals(widgetType)) {
             obj.put("dpad_up", actionJSON(dpadUpAction));
@@ -248,6 +255,7 @@ public final class HudButton {
         if ("stick_left".equals(b.trackpointMode) || "stick_right".equals(b.trackpointMode))
             b.trackpointMode = MODE_MOUSE;
         b.hapticEnabled = obj.optBoolean("haptic_enabled", true);
+        b.touchpadSmoothing = obj.optBoolean("touchpad_smoothing", false);
 
         if (WIDGET_GROUP.equals(b.widgetType)) {
             b.padDp = obj.optInt("pad_dp", 8);
@@ -322,6 +330,7 @@ public final class HudButton {
         d.trackpointDeadzoneDp = this.trackpointDeadzoneDp;
         d.trackpointMode = this.trackpointMode;
         d.hapticEnabled = this.hapticEnabled;
+        d.touchpadSmoothing = this.touchpadSmoothing;
         d.padDp = this.padDp;
         for (HudButton child : this.children) d.children.add(child.duplicate());
         return d;

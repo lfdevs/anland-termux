@@ -128,6 +128,8 @@ public final class HudPropertyInspectorView extends LinearLayout {
     private EditText mTrackDeadzoneInput;
     // Per-button haptic toggle
     private Switch mHapticSwitch;
+    // Touchpad-only low-pass filter toggle
+    private Switch mTouchpadSmoothingSwitch;
     private Button mBtnDelete;
     private Button mBtnDuplicate;
     private boolean mConfirmDeleteActive = false;
@@ -609,6 +611,21 @@ public final class HudPropertyInspectorView extends LinearLayout {
                 if (mCallback != null) mCallback.onModelChanged(mActiveButton);
             }
         }));
+        mTouchpadSmoothingSwitch = new Switch(new ContextThemeWrapper(getContext(), android.R.style.Theme_Material));
+        M3.styleSwitch(mTouchpadSmoothingSwitch);
+        mTouchpadSmoothingSwitch.setText(R.string.hud_touchpad_smoothing);
+        mTouchpadSmoothingSwitch.setTextColor(0xFFCCCCCC);
+        mTouchpadSmoothingSwitch.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 12);
+        mTouchpadSmoothingSwitch.setMinHeight(dp(48));
+        mTouchpadSmoothingSwitch.setSwitchPadding(dp(8));
+        mTouchpadSmoothingSwitch.setOnCheckedChangeListener((v, checked) -> {
+            if (mIsProgrammaticChange) return;
+            if (mActiveButton != null && HudButton.WIDGET_TOUCHPAD.equals(mActiveButton.widgetType)) {
+                mActiveButton.touchpadSmoothing = checked;
+                if (mCallback != null) mCallback.onModelChanged(mActiveButton);
+            }
+        });
+        mTrackPointOptions.addView(mTouchpadSmoothingSwitch);
         content.addView(mTrackPointOptions);
 
         // Group container options: add / rebind / remove child keys.
@@ -842,6 +859,12 @@ public final class HudPropertyInspectorView extends LinearLayout {
         boolean isScrollBar = HudButton.WIDGET_SCROLLBAR.equals(b.widgetType);
         if (mTrackPointOptions != null) {
             mTrackPointOptions.setVisibility((isTrackpoint || isTouchpad || isScrollBar) ? VISIBLE : GONE);
+            if (mTouchpadSmoothingSwitch != null) {
+                mTouchpadSmoothingSwitch.setVisibility(isTouchpad ? VISIBLE : GONE);
+                mIsProgrammaticChange = true;
+                try { mTouchpadSmoothingSwitch.setChecked(isTouchpad && b.touchpadSmoothing); }
+                finally { mIsProgrammaticChange = false; }
+            }
             if (isTrackpoint || isTouchpad || isScrollBar) {
                 mTrackPointModeSection.setVisibility(isTouchpad ? GONE : VISIBLE);
                 if (isScrollBar) {
@@ -893,6 +916,7 @@ public final class HudPropertyInspectorView extends LinearLayout {
         if (mPopupActionRow != null) mPopupActionRow.setVisibility(GONE);
         mSuperGestureOptions.setVisibility(GONE);
         if (mTrackPointOptions != null) mTrackPointOptions.setVisibility(GONE);
+        if (mTouchpadSmoothingSwitch != null) mTouchpadSmoothingSwitch.setVisibility(GONE);
         if (mSizeSection != null) mSizeSection.setVisibility(GONE);
         if (mColorThemeRow != null) mColorThemeRow.setVisibility(GONE);
         if (mBtnDelete != null) mBtnDelete.setVisibility(GONE);

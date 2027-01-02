@@ -371,6 +371,7 @@
     <string name='hud_group_add_existing'>移入已有按键</string>
     <string name='hud_color_theme'>颜色主题：</string>
     <string name='hud_haptic_feedback'>触觉反馈</string>
+    <string name='hud_touchpad_smoothing'>平滑移动</string>
     <string name='hud_resize_panel'>拖动以调整属性面板大小</string>
     <string name='hud_properties_title'>%1$s 属性</string>
     <string name='hud_orientation_vertical'>竖向</string>

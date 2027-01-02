@@ -371,6 +371,7 @@
     <string name='hud_group_add_existing'>移入現有按鍵</string>
     <string name='hud_color_theme'>色彩主題：</string>
     <string name='hud_haptic_feedback'>觸覺回饋</string>
+    <string name='hud_touchpad_smoothing'>平滑移動</string>
     <string name='hud_resize_panel'>拖曳以調整屬性面板大小</string>
     <string name='hud_properties_title'>%1$s 屬性</string>
     <string name='hud_orientation_vertical'>垂直</string>

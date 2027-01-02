@@ -371,6 +371,7 @@
     <string name='hud_group_add_existing'>Move existing key in</string>
     <string name='hud_color_theme'>Color Theme:</string>
     <string name='hud_haptic_feedback'>Haptic Feedback</string>
+    <string name='hud_touchpad_smoothing'>Pointer smoothing</string>
     <string name='hud_resize_panel'>Drag to resize the properties panel</string>
     <string name='hud_properties_title'>%1$s PROPERTIES</string>
     <string name='hud_orientation_vertical'>VERTICAL</string>
