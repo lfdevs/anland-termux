@@ -20,7 +20,6 @@ import android.view.View;
  * - Double tap + drag = Mouse Drag (giữ chuột trái kéo rê)
  * - Hold (nhấn giữ) = Right Click (BTN_RIGHT 0x111)
  * - Two-finger vertical/horizontal drag = Wheel Scroll
- * - Subtle haptic pulse feedback when gliding across the trackpad surface
  */
 public final class HudTouchpadView extends View {
 
@@ -48,7 +47,11 @@ public final class HudTouchpadView extends View {
     private float mLastX2, mLastY2, mDownX2, mDownY2;
     private long mDownTime1 = 0;
     private boolean mIsTwoFinger = false;
-    private float mAccumulatedDistance = 0f;
+    private float mSmoothedDx = 0f;
+    private float mSmoothedDy = 0f;
+    private boolean mHasSmoothedMotion = false;
+    private static final float SMOOTHING_ALPHA = 0.38f;
+    private static final float SMOOTHING_DEADZONE_DP = 0.35f;
 
     // Enhanced gestures: Double-tap, Drag, Hold
     private boolean mHoldTriggered = false;
@@ -96,6 +99,32 @@ public final class HudTouchpadView extends View {
 
     private boolean isHapticEnabled() {
         return mModel.hapticEnabled;
+    }
+
+    private void resetMotionSmoothing() {
+        mSmoothedDx = 0f;
+        mSmoothedDy = 0f;
+        mHasSmoothedMotion = false;
+    }
+
+    private float[] smoothMotion(float dx, float dy, float density) {
+        if (!mModel.touchpadSmoothing) return new float[] {dx, dy};
+
+        float deadzone = SMOOTHING_DEADZONE_DP * density;
+        if (Math.hypot(dx, dy) < deadzone) {
+            resetMotionSmoothing();
+            return new float[] {0f, 0f};
+        }
+
+        if (!mHasSmoothedMotion) {
+            mSmoothedDx = dx;
+            mSmoothedDy = dy;
+            mHasSmoothedMotion = true;
+        } else {
+            mSmoothedDx += SMOOTHING_ALPHA * (dx - mSmoothedDx);
+            mSmoothedDy += SMOOTHING_ALPHA * (dy - mSmoothedDy);
+        }
+        return new float[] {mSmoothedDx, mSmoothedDy};
     }
 
     @Override
@@ -177,12 +206,10 @@ public final class HudTouchpadView extends View {
                 mDownY1 = mLastY1 = event.getY(0);
                 mDownTime1 = SystemClock.uptimeMillis();
                 mIsTwoFinger = false;
-                mAccumulatedDistance = 0f;
+                resetMotionSmoothing();
                 mIsTouching = true;
                 mHasMoved = false;
                 mHoldTriggered = false;
-                if (isHapticEnabled()) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
-
                 long timeSinceLastTap = mDownTime1 - mLastTapUpTime;
                 float distFromLastTap = (float) Math.hypot(mDownX1 - mLastTapUpX, mDownY1 - mLastTapUpY);
                 if (timeSinceLastTap < 300 && distFromLastTap < 32f * density) {
@@ -225,6 +252,7 @@ public final class HudTouchpadView extends View {
                     int idx1 = event.findPointerIndex(mActivePointerId1);
                     int idx2 = event.findPointerIndex(mActivePointerId2);
                     if (idx1 >= 0 && idx2 >= 0) {
+                        resetMotionSmoothing();
                         float curAvgY = (event.getY(idx1) + event.getY(idx2)) * 0.5f;
                         float curAvgX = (event.getX(idx1) + event.getX(idx2)) * 0.5f;
                         float lastAvgY = (mLastY1 + mLastY2) * 0.5f;
@@ -249,6 +277,7 @@ public final class HudTouchpadView extends View {
                         float dy = curY - mLastY1;
                         mLastX1 = curX;
                         mLastY1 = curY;
+                        float[] smooth = smoothMotion(dx, dy, density);
 
                         float distFromDown = (float) Math.hypot(curX - mDownX1, curY - mDownY1);
                         if (distFromDown > 7f * density) {
@@ -264,15 +293,7 @@ public final class HudTouchpadView extends View {
                         }
 
                         float sens = (mModel.trackpointSensitivity > 0) ? mModel.trackpointSensitivity : 1.4f;
-                        mDispatcher.onPointerMove(dx * sens, dy * sens);
-
-                        mAccumulatedDistance += (float) Math.hypot(dx, dy);
-                        if (mAccumulatedDistance > 18f * density) {
-                            mAccumulatedDistance = 0f;
-                            if (isHapticEnabled()) {
-                                performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
-                            }
-                        }
+                        mDispatcher.onPointerMove(smooth[0] * sens, smooth[1] * sens);
                     }
                 }
                 return true;
@@ -339,6 +360,7 @@ public final class HudTouchpadView extends View {
                 }
 
                 mIsTouching = false;
+                resetMotionSmoothing();
                 mActivePointerId1 = MotionEvent.INVALID_POINTER_ID;
                 mActivePointerId2 = MotionEvent.INVALID_POINTER_ID;
                 mIsTwoFinger = false;
@@ -355,6 +377,7 @@ public final class HudTouchpadView extends View {
                 mIsDoubleTapCandidate = false;
                 mHoldTriggered = false;
                 mIsTouching = false;
+                resetMotionSmoothing();
                 mActivePointerId1 = MotionEvent.INVALID_POINTER_ID;
                 mActivePointerId2 = MotionEvent.INVALID_POINTER_ID;
                 mIsTwoFinger = false;

@@ -57,22 +57,25 @@
     <string name="accessibility_filter_win_key_hint">將 Win/Meta 鍵及帶 Meta 修飾的快捷鍵交給 Android 處理。需要啟用無障礙服務。</string>
 
     <!-- Extra keys bar -->
-    <string name="extra_keys_switch">擴充按鍵列（特殊按鍵）</string>
-    <string name="extra_keys_hint">顯示類似 Termux 的底部按鍵列，包含 ESC/TAB/CTRL/ALT/方向鍵/PgUp 等。顯示區域會縮小以騰出空間，按鍵列會隨軟鍵盤一起升起。下次返回桌面檢視時生效。</string>
+    <string name="extra_keys_switch">擴充按鍵列</string>
+    <string name="extra_keys_hint">顯示類似 Termux 的底部按鍵列，包含 ESC/TAB/CTRL/ALT/方向鍵/PgUp 等。</string>
     <string name="auto_show_switch">隨軟鍵盤自動顯示擴充按鍵</string>
     <string name="auto_show_hint">開啟時，擴充按鍵列會跟隨軟鍵盤顯示或隱藏。關閉時，軟鍵盤不會改變按鍵列狀態；可在設定中或透過已設定的使用者操作手動切換。</string>
 
     <!-- Custom layout editor -->
     <string name="btn_load_default">載入預設範本</string>
-    <string name="btn_load_file">從檔案載入…</string>
+    <string name="btn_load_file">從檔案載入</string>
     <string name="layout_hint">以 JSON 定義擴充按鍵列：\"rows\" 是列的陣列，每列又是按鍵的陣列。每個按鍵都有 \"label\" 和 \"type\"（key/text/modifier/keyboard/vkeyboard/settings）。\"key\"/\"modifier\" 需要 evdev 的 \"code\"；\"text\" 需要 \"text\"；任意按鍵可加入 \"repeat\":true 或巢狀的 \"popup\"。無效的 JSON 會回退到預設配置。下次返回桌面時生效。</string>
     <string name="layout_status_default">正在使用內建預設配置</string>
     <string name="layout_status_valid">✓ 配置有效</string>
     <string name="layout_status_invalid">✗ %1$s</string>
 
     <!-- Touchpad -->
-    <string name="touchpad_mode_switch">觸控板模式（相對移動）</string>
-    <string name="touchpad_hint">開啟：手指滑動移動滑鼠游標（相對）。關閉：觸控直接對應到螢幕（絕對）。</string>
+    <string name="touchpad_mode_label">觸控板模式</string>
+    <string name="touchpad_mode_absolute">絕對</string>
+    <string name="touchpad_mode_relative">相對</string>
+    <string name="touchpad_mode_disabled">停用</string>
+    <string name="touchpad_hint">停用時，桌面不會回應手指觸控。</string>
     <string name="mouse_sensitivity_label">滑鼠靈敏度（加速度）</string>
     <string name="mouse_accel_value">%1$.1f 倍</string>
     <string name="pointer_capture_switch">盡可能擷取外部指標裝置</string>
@@ -95,7 +98,7 @@
 
     <!-- Connection -->
     <string name="socket_path_label">守護程序 socket 路徑</string>
-    <string name="root_switch">使用 root 連線（輔助程式）</string>
+    <string name="root_switch">使用 root 連線</string>
     <string name="root_hint">啟動一個 root 輔助程式（su）連線到 socket，並將連線傳回應用程式。下次連線時生效（請重新開啟應用程式）。</string>
     <string name="mic_switch">將麥克風轉發到桌面</string>
     <string name="mic_hint">桌面音訊始終透過本裝置的喇叭播放。啟用此項還會把麥克風反向發送到桌面。下次連線時生效（請重新開啟應用程式）。</string>
@@ -104,8 +107,8 @@
     <string name="audio_keepalive_switch">音訊保活</string>
     <string name="audio_keepalive_hint">保持音訊輸出串流持續活躍，讓 Linux 的短促系統音（音量提示、按鍵音）始終即時播放；會略增待機耗電。關閉時桌面靜默約 1.5 秒後音訊路徑自動休眠，下次出聲時自動喚醒。開啟後若聽感延遲不合預期，可能需要配合調整下方的「音訊延遲」預設。</string>
     <string name="audio_latency_title">音訊延遲</string>
-    <string name="latency_speaker_label">喇叭（桌面 → 手機）</string>
-    <string name="latency_mic_label">麥克風（手機 → 桌面）</string>
+    <string name="latency_speaker_label">喇叭（桌面 → Android）</string>
+    <string name="latency_mic_label">麥克風（Android → 桌面）</string>
     <string name="latency_hint">較低的預設可降低延遲，但在裝置繁忙時可能造成雜音/掉格。返回桌面檢視時生效。</string>
 
     <!-- Resolution -->
@@ -169,8 +172,7 @@
     <string name="toast_hud_layout">浮動 HUD：配置 %1$d</string>
     <string name="toast_no_picker">沒有可用的檔案選擇器</string>
     <string name="toast_read_failed">無法讀取檔案</string>
-    <string name="toast_touchpad_mode_relative">觸控板模式已切換為相對模式</string>
-    <string name="toast_touchpad_mode_absolute">觸控板模式已切換為絕對模式</string>
+    <string name="toast_touchpad_mode">觸控板模式已切換為%1$s</string>
     <string name="toast_screen_orientation">螢幕方向已切換為%1$s</string>
 
     <!-- Hardware key names -->
@@ -293,15 +295,24 @@
     <string name='hud_overlay_toolbar_save'>儲存</string>
     <string name='hud_overlay_toolbar_add'>新增</string>
     <string name='hud_overlay_toolbar_layout'>配置</string>
+    <string name='hud_overlay_toolbar_snap'>磁吸</string>
     <string name='hud_overlay_toolbar_exit'>離開</string>
     <string name='hud_overlay_copy_portrait_here'>將直向配置複製到此處</string>
     <string name='hud_overlay_copy_landscape_here'>將橫向配置複製到此處</string>
-    <string name='hud_overlay_productivity_preset'>桌面 / 生產力預設（10% 邊距）</string>
+    <string name='hud_overlay_productivity_preset'>桌面 / 生產力預設</string>
     <string name='hud_overlay_user_portrait_hotkeys_layout'>直向快速鍵預設</string>
     <string name='hud_overlay_clear_active_layout'>清除目前配置</string>
     <string name='hud_overlay_layout_options_title'>配置選項與預設</string>
+    <string name='hud_overlay_layout_slot_label'>配置槽位</string>
+    <string name='hud_overlay_layout_slot_button'>配置 %1$d</string>
+    <string name='hud_overlay_layout_export'>匯出目前配置</string>
+    <string name='hud_overlay_layout_import'>匯入並取代目前配置</string>
+    <string name='hud_overlay_layout_exported'>已匯出配置。</string>
+    <string name='hud_overlay_layout_imported'>已匯入配置。請點選「儲存」以保留變更。</string>
+    <string name='hud_overlay_layout_export_failed'>無法匯出配置。</string>
+    <string name='hud_overlay_layout_import_failed'>無法匯入配置。</string>
     <string name='hud_overlay_copied'>配置已複製</string>
-    <string name='hud_overlay_productivity_preset_loaded'>已載入桌面 / 生產力預設（10% 邊距）</string>
+    <string name='hud_overlay_productivity_preset_loaded'>已載入桌面 / 生產力預設</string>
     <string name='hud_overlay_user_portrait_layout_loaded'>已載入直向快速鍵預設</string>
     <string name='hud_overlay_layout_cleared'>配置已清除</string>
     <string name='hud_overlay_add_standard_key_button'>標準按鍵按鈕</string>
@@ -360,6 +371,7 @@
     <string name='hud_group_add_existing'>移入現有按鍵</string>
     <string name='hud_color_theme'>色彩主題：</string>
     <string name='hud_haptic_feedback'>觸覺回饋</string>
+    <string name='hud_touchpad_smoothing'>平滑移動</string>
     <string name='hud_resize_panel'>拖曳以調整屬性面板大小</string>
     <string name='hud_properties_title'>%1$s 屬性</string>
     <string name='hud_orientation_vertical'>垂直</string>
@@ -389,6 +401,7 @@
     <string name='hud_controls_switch'>顯示浮動 HUD 控制項</string>
     <string name='hud_controls_hint'>顯示可編輯的觸控板、方向鍵、搖桿與快速鍵控制項。</string>
     <string name='hud_edit_layout'>編輯浮動控制項配置</string>
+    <string name='hud_edit_layout_hint'>以互動方式自訂浮動控制項的功能、位置與外觀。</string>
 
     <!-- PC keyboard UI labels -->
     <string name="pc_keyboard_title">虛擬鍵盤</string>

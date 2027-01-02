@@ -53,6 +53,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
+import com.anland.termux.hud.HudLayoutDocuments;
 import com.anland.termux.hud.HudOverlayView;
 
 import java.nio.charset.StandardCharsets;
@@ -228,11 +229,10 @@ public class MainActivity extends ComponentActivity
     private VirtualKeyboardView virtualKeyboardView;
 
     // ==================== 触摸板相关设置 ====================
-    public static final String KEY_TOUCHPAD_MODE = "touchpad_mode";
     public static final String KEY_MOUSE_ACCEL = "mouse_speed"; // 名称仍为 speed，实际控制加速度强度
 
-    // Routing gate: when on, non-mouse touches go to the virtual touchpad.
-    private boolean isTouchpadMode = true;
+    private TouchpadMode touchpadMode = TouchpadMode.ABSOLUTE;
+    private TouchpadMode gestureTouchpadMode = TouchpadMode.ABSOLUTE;
     // Finger-gesture touchpad (relative motion, taps, drag, two-finger scroll).
     private VirtualTouchpad virtualTouchpad;
 
@@ -468,6 +468,7 @@ public class MainActivity extends ComponentActivity
         root.addView(virtualKeyboardView, keyboardParams);
         mHudOverlay = new HudOverlayView(this,
                 getSharedPreferences(PREFS_NAME, MODE_PRIVATE),
+                new HudLayoutDocuments(this),
                 new HudOverlayView.HudHost() {
             @Override public void sendKey(int action, int evdevCode) {
                 if (action == 0 && evdevCode == EVDEV_KEY_BRIGHTNESSUP)
@@ -514,7 +515,7 @@ public class MainActivity extends ComponentActivity
         content.addView(mDisconnectedScreen, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         setContentView(content);
-        setupCursorHiding();
+        updatePointerIcon();
         updateDisconnectedScreen();
         // Establish a focused descendant after attachment so the DecorView routes
         // input through the surface even while the extra-keys bar is hidden.
@@ -546,7 +547,7 @@ public class MainActivity extends ComponentActivity
 
         // ===== 加载触摸板设置 =====
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-        isTouchpadMode = prefs.getBoolean(KEY_TOUCHPAD_MODE, false);
+        touchpadMode = TouchpadMode.get(prefs);
         virtualTouchpad = new VirtualTouchpad(this);
         virtualTouchpad.setAccelStrength(prefs.getFloat(KEY_MOUSE_ACCEL, 1.0f));
         reloadPointerCapturePreferences();
@@ -578,6 +579,7 @@ public class MainActivity extends ComponentActivity
 
     private void setDisconnectedScreenVisible(boolean visible) {
         mDisconnectedScreen.setVisibility(visible ? View.VISIBLE : View.GONE);
+        updatePointerIcon();
         mRoot.setImportantForAccessibility(visible
                 ? View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
                 : View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
@@ -589,9 +591,7 @@ public class MainActivity extends ComponentActivity
             WindowCompat.getInsetsController(getWindow(), surfaceView)
                     .hide(WindowInsetsCompat.Type.ime());
             mRoot.clearFocus();
-            surfaceView.setPointerIcon(null);
         } else {
-            setupCursorHiding();
             if (!isHudEditing() && !isInPictureInPictureMode()) surfaceView.requestFocus();
         }
         KeyInterceptor.recheck();
@@ -653,12 +653,14 @@ public class MainActivity extends ComponentActivity
         mHudOverlay.loadProfile();
         mHudOverlay.setEditMode(true);
         mHudOverlay.bringToFront();
+        updatePointerIcon();
         updateDisconnectedScreen();
     }
 
     private void finishHudEditing() {
         mHudEditorRequested = false;
         getIntent().setAction(Intent.ACTION_MAIN);
+        updatePointerIcon();
         refreshHudOverlay();
         setExtraKeysBarVisible(shouldShowBar(systemIme.isImeVisible()));
         updateDisconnectedScreen();
@@ -845,8 +847,15 @@ public class MainActivity extends ComponentActivity
         }
     }
 
-    private void setupCursorHiding() {
-        surfaceView.setPointerIcon(PointerIcon.getSystemIcon(this, PointerIcon.TYPE_NULL));
+    private void updatePointerIcon() {
+        boolean showAndroidPointer = isHudEditing() || isShowingDisconnectedScreen();
+        PointerIcon pointerIcon = showAndroidPointer
+                ? null : PointerIcon.getSystemIcon(this, PointerIcon.TYPE_NULL);
+        surfaceView.setPointerIcon(pointerIcon);
+        if (mHudOverlay != null)
+            mHudOverlay.setPointerIcon(pointerIcon);
+        if (mDisconnectedScreen != null)
+            mDisconnectedScreen.setPointerIcon(pointerIcon);
     }
 
     /* Bind hardware volume controls and media focus to the same usage as the
@@ -957,7 +966,7 @@ public class MainActivity extends ComponentActivity
 
         // ===== 重新读取触摸板设置 =====
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-        isTouchpadMode = prefs.getBoolean(KEY_TOUCHPAD_MODE, false);
+        touchpadMode = TouchpadMode.get(prefs);
         virtualTouchpad.setAccelStrength(prefs.getFloat(KEY_MOUSE_ACCEL, 1.0f));
         reloadPointerCapturePreferences();
         mRoot.removeCallbacks(mCheckConnection);
@@ -1062,12 +1071,10 @@ public class MainActivity extends ComponentActivity
     }
 
     private void toggleTouchpadMode() {
-        isTouchpadMode = !isTouchpadMode;
-        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
-            .putBoolean(KEY_TOUCHPAD_MODE, isTouchpadMode).apply();
-        Toast.makeText(this, isTouchpadMode
-            ? R.string.toast_touchpad_mode_relative
-            : R.string.toast_touchpad_mode_absolute, Toast.LENGTH_SHORT).show();
+        touchpadMode = touchpadMode.next();
+        touchpadMode.save(getSharedPreferences(PREFS_NAME, MODE_PRIVATE));
+        Toast.makeText(this, getString(R.string.toast_touchpad_mode, getString(touchpadMode.label)),
+            Toast.LENGTH_SHORT).show();
     }
 
     private void toggleFloatingHud() {
@@ -1535,10 +1542,18 @@ public class MainActivity extends ComponentActivity
     public boolean onTouchEvent(MotionEvent event) {
         if (isHudEditing()) return true;
         if (isShowingDisconnectedScreen()) return super.onTouchEvent(event);
-        if (event.getActionMasked() == MotionEvent.ACTION_DOWN && !surfaceView.isFocused())
-            surfaceView.requestFocus();
-        if (event.getActionMasked() == MotionEvent.ACTION_UP && mPointerCaptureEnabled)
+        int action = event.getActionMasked();
+        boolean mouse = isMouseEvent(event);
+        if (action == MotionEvent.ACTION_DOWN) {
+            if (!surfaceView.isFocused()) surfaceView.requestFocus();
+            // Keep the same route through UP or CANCEL even if a shortcut changes the mode.
+            if (!mouse) gestureTouchpadMode = touchpadMode;
+        }
+        if (action == MotionEvent.ACTION_UP && mPointerCaptureEnabled)
             surfaceView.requestPointerCapture();
+        if (gestureTouchpadMode == TouchpadMode.DISABLED
+                && event.isFromSource(InputDevice.SOURCE_TOUCHSCREEN))
+            return true;
 
         // Activity events use window coordinates, while producer input starts
         // at the SurfaceView origin. Display-safe padding can move that origin.
@@ -1547,12 +1562,7 @@ public class MainActivity extends ComponentActivity
         float offsetY = mSurfaceLocationInWindow[1];
         event.offsetLocation(-offsetX, -offsetY);
         try {
-            // ===== 触摸板模式优先处理（仅针对非鼠标触摸事件） =====
-            if (isTouchpadMode && !isMouseEvent(event)) {
-                return virtualTouchpad.onTouch(event);
-            }
-
-            if (isMouseEvent(event)) {
+            if (mouse) {
                 int cls = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
                         ? event.getClassification() : MotionEvent.CLASSIFICATION_NONE;
                 if (cls == CLASSIFICATION_TWO_FINGER_SWIPE)
@@ -1561,6 +1571,8 @@ public class MainActivity extends ComponentActivity
                     return handleTouchEvent(event);
                 return handleMouseEvent(event);
             }
+            if (gestureTouchpadMode == TouchpadMode.RELATIVE)
+                return virtualTouchpad.onTouch(event);
             return handleTouchEvent(event);
         } finally {
             event.offsetLocation(offsetX, offsetY);

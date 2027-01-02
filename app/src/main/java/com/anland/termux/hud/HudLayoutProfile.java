@@ -27,6 +27,8 @@ public final class HudLayoutProfile {
             {new HudLayout(), new HudLayout(), new HudLayout(), new HudLayout()}
     };
 
+    private static final int SLOT_FORMAT_VERSION = 1;
+
     public HudLayout getLayout(int slot, boolean landscape, boolean keyboard) {
         if (slot < 1 || slot > 2) {
             return keyboard ? (landscape ? keyboardLandscapeLayout : keyboardPortraitLayout)
@@ -378,7 +380,7 @@ public final class HudLayoutProfile {
         if (slot < 0 || slot > 2) throw new JSONException("Invalid layout slot");
         JSONObject result = new JSONObject();
         result.put("format", "anland-hud-layout");
-        result.put("version", 1);
+        result.put("version", SLOT_FORMAT_VERSION);
         JSONObject layouts = new JSONObject();
         layouts.put("portrait", getLayout(slot, false, false).toJSON());
         layouts.put("landscape", getLayout(slot, true, false).toJSON());
@@ -394,6 +396,8 @@ public final class HudLayoutProfile {
             throw new JSONException("Invalid layout slot");
         boolean portable = "anland-hud-layout".equals(document.optString("format"));
         if (document.has("format") && !portable) throw new JSONException("Unknown layout format");
+        if (portable && !Integer.valueOf(SLOT_FORMAT_VERSION).equals(document.get("version")))
+            throw new JSONException("Unsupported layout version");
         JSONObject layouts = portable ? document.getJSONObject("layout")
                 : source == 0 ? document : document.getJSONObject("layout_" + (source + 1));
         String[] keys = portable || source != 0
@@ -407,8 +411,8 @@ public final class HudLayoutProfile {
                 continue;
             }
             JSONObject item = layouts.getJSONObject(keys[i]);
-            if (item.has("floating_buttons") && item.optJSONArray("floating_buttons") == null ||
-                    item.has("dock_items") && item.optJSONArray("dock_items") == null)
+            if (((portable || item.has("floating_buttons")) && item.optJSONArray("floating_buttons") == null) ||
+                    ((portable || item.has("dock_items")) && item.optJSONArray("dock_items") == null))
                 throw new JSONException("Invalid layout controls");
             parsed[i] = HudLayout.fromJSON(item);
         }

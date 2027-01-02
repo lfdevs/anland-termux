@@ -37,6 +37,9 @@ public final class HudFreeformButtonView extends View {
     private float mDownX;
     private float mDownY;
     private boolean mPopupTriggered;
+    // A repeat-enabled standard key is held like a D-pad direction. The
+    // compositor can then apply its normal keyboard repeat behavior.
+    private boolean mHeldPrimaryAction;
     // A configured long-press action competes with the release and swipe actions.
     private boolean mLongPressArmed = false;
     private boolean mLongPressFired = false;
@@ -46,25 +49,13 @@ public final class HudFreeformButtonView extends View {
     // and we would also accidentally trigger button press on every tap.
     private boolean mInEditMode = false;
 
-    // Hold-to-repeat: the legacy extra-keys bar repeated directional and
-    // editing keys while held. HudAction.repeat carries that intent.
-    private static final long REPEAT_INITIAL_DELAY_MS = 320L;
-    private static final long REPEAT_INTERVAL_MS = 60L;
     private final Handler mRepeatHandler = new Handler(Looper.getMainLooper());
-    private final Runnable mRepeatTick = new Runnable() {
-        @Override public void run() {
-            if (!mIsPressed || mListener == null) return;
-            mPress.repeat(HudFreeformButtonView.this::sendPrimaryTap);
-            mRepeatHandler.postDelayed(this, REPEAT_INTERVAL_MS);
-        }
-    };
 
     private final Runnable mLongPressTick = new Runnable() {
         @Override public void run() {
             if (!mIsPressed || !mLongPressArmed) return;
             mLongPressFired = true;
             mPress.cancel();
-            stopRepeat();
             if (isHapticEnabled()) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
             if (mListener != null) mListener.onButtonLongPress(mModel);
         }
@@ -91,7 +82,7 @@ public final class HudFreeformButtonView extends View {
 
     public void setInEditMode(boolean editMode) {
         mInEditMode = editMode;
-        if (editMode) stopRepeat();
+        if (editMode) dropLongPress();
     }
 
     private void sendPrimaryTap() {
@@ -103,26 +94,21 @@ public final class HudFreeformButtonView extends View {
     @Override
     protected void onDetachedFromWindow() {
         mIsPressed = false;
+        releaseHeldPrimaryAction();
         mPress.cancel();
-        stopRepeat();
         dropLongPress();
         super.onDetachedFromWindow();
     }
 
     private boolean isRepeatable() {
         return mModel != null && !mModel.sendOnRelease && mModel.action != null
-                && HudAction.TYPE_KEY.equals(mModel.action.type)
-                && mModel.action.code > 0 && mModel.action.repeat;
+                && mModel.action.canRepeatWhileHeld() && mModel.action.repeat;
     }
 
-    private void startRepeat() {
-        mRepeatHandler.removeCallbacks(mRepeatTick);
-        if (!isRepeatable()) return;
-        mRepeatHandler.postDelayed(mRepeatTick, REPEAT_INITIAL_DELAY_MS);
-    }
-
-    private void stopRepeat() {
-        mRepeatHandler.removeCallbacks(mRepeatTick);
+    private void releaseHeldPrimaryAction() {
+        if (!mHeldPrimaryAction) return;
+        mHeldPrimaryAction = false;
+        if (mListener != null) mListener.onButtonPress(mModel, false);
     }
 
     public HudButton getModel() {
@@ -207,8 +193,12 @@ public final class HudFreeformButtonView extends View {
                     mRepeatHandler.postDelayed(mLongPressTick, Math.max(HudButton.LONG_PRESS_MIN_MS,
                             Math.min(HudButton.LONG_PRESS_MAX_MS, mModel.longPressMs)));
                 }
-                mPress.down(mModel.sendOnRelease, this::sendPrimaryTap);
-                startRepeat();
+                if (isRepeatable()) {
+                    mHeldPrimaryAction = true;
+                    if (mListener != null) mListener.onButtonPress(mModel, true);
+                } else {
+                    mPress.down(mModel.sendOnRelease, this::sendPrimaryTap);
+                }
                 return true;
 
             case MotionEvent.ACTION_MOVE:
@@ -218,7 +208,7 @@ public final class HudFreeformButtonView extends View {
                 if (!mLongPressFired && mModel.popupAction != null && !mPopupTriggered && (mDownY - y) > 30 * density) {
                     mPopupTriggered = true;
                     mIsPressed = false;
-                    stopRepeat();
+                    releaseHeldPrimaryAction();
                     dropLongPress();
                     mPress.cancel();
                     if (isHapticEnabled()) performHapticFeedback(HapticFeedbackConstants.CONFIRM);
@@ -233,7 +223,7 @@ public final class HudFreeformButtonView extends View {
             case MotionEvent.ACTION_CANCEL:
                 boolean canceled = event.getActionMasked() == MotionEvent.ACTION_CANCEL;
                 mIsPressed = false;
-                stopRepeat();
+                releaseHeldPrimaryAction();
                 dropLongPress();
                 invalidate();
                 if (mLongPressFired) {

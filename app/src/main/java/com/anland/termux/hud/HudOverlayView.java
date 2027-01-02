@@ -5,6 +5,7 @@ import com.anland.termux.theme.M3;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -12,7 +13,20 @@ import android.graphics.DashPathEffect;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.InsetDrawable;
+import android.graphics.drawable.StateListDrawable;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.TextUtils;
+import android.text.style.ForegroundColorSpan;
+import android.util.Log;
+import android.util.StateSet;
+import android.util.TypedValue;
+import android.view.GestureDetector;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
+import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
@@ -21,11 +35,15 @@ import android.view.WindowInsets;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.Toast;
+import android.widget.ToggleButton;
 
 import androidx.core.graphics.Insets;
 import androidx.core.view.DisplayCutoutCompat;
 import androidx.core.view.WindowInsetsCompat;
+
+import org.json.JSONException;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -63,9 +81,11 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
     private static final String PREF_KEY_PROFILE = "hud_layout_profile_v2";
     /** Long-pressing the KB key hides every HUD control but the KB key itself. */
     private static final String PREF_KEY_HUD_HIDDEN = "hud_hidden_mode";
+    private static final String PREF_KEY_SNAP_ENABLED = "hud_snap_enabled";
 
     private final HudHost mHost;
     private final SharedPreferences mPrefs;
+    private final HudLayoutDocuments mLayoutDocuments;
     private HudLayoutProfile mProfile;
 
     /** The main HUD layer, shown while the keyboard is hidden. */
@@ -109,7 +129,8 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
 
     // UI Sub-containers
     private FrameLayout mFloatingContainer;
-    private LinearLayout mTopToolbar;
+    private EditorToolbar mTopToolbar;
+    private ToggleButton mSnapButton;
     private HudPropertyInspectorView mInspectorView;
 
     /* ---- Layout lifecycle bookkeeping -----------------------------------
@@ -166,7 +187,10 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
         @Override
         public void onButtonPress(HudButton btn, boolean isDown) {
             if (btn == null || (mIsEditMode && isDown)) return;
-            if (HudAction.TYPE_MODIFIER.equals(btn.action.type)) {
+            if (btn.action == null) return;
+            if (btn.action.repeat && btn.action.canRepeatWhileHeld()) {
+                dispatchHeldHudAction(btn.action, isDown);
+            } else if (HudAction.TYPE_MODIFIER.equals(btn.action.type)) {
                 if (isDown) toggleModifier(btn.action.code);
             } else if (HudAction.TYPE_KEY.equals(btn.action.type)) {
                 if (mHost != null && btn.action.code > 0) mHost.sendKey(isDown ? 0 : 1, btn.action.code);
@@ -281,9 +305,11 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
                     }
                 };
 
-    public HudOverlayView(Context context, SharedPreferences prefs, HudHost host) {
+    public HudOverlayView(Context context, SharedPreferences prefs, HudLayoutDocuments layoutDocuments,
+                          HudHost host) {
         super(context);
         this.mPrefs = prefs;
+        this.mLayoutDocuments = layoutDocuments;
         this.mHost = host;
         this.mSnapEngine = new SnapGeometryEngine(getResources().getDisplayMetrics().density);
 
@@ -328,6 +354,9 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
         }
         mHudHidden = mPrefs.getBoolean(PREF_KEY_HUD_HIDDEN, false);
         mLayoutSlot = Math.max(0, Math.min(2, mPrefs.getInt(PREF_KEY_LAYOUT_SLOT, 0)));
+        if (mSnapButton != null) {
+            mSnapButton.setChecked(mPrefs.getBoolean(PREF_KEY_SNAP_ENABLED, true));
+        }
         if (mFloatingContainer != null) {
             rebuildActiveLayout();
         }
@@ -503,17 +532,15 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
 
     public void applySystemInsets(WindowInsetsCompat insets) {
         if (insets != null) {
-            Insets statusCutout = insets.getInsetsIgnoringVisibility(
-                    WindowInsetsCompat.Type.statusBars() | WindowInsetsCompat.Type.displayCutout());
-            Insets nav = insets.getInsetsIgnoringVisibility(
-                    WindowInsetsCompat.Type.navigationBars());
+            Insets system = insets.getInsetsIgnoringVisibility(
+                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
             DisplayCutoutCompat cutout = insets.getDisplayCutout();
             int cutoutTop = cutout != null ? cutout.getSafeInsetTop() : 0;
 
-            mInsetTop = Math.max(getSystemStatusBarHeight(getContext()), Math.max(statusCutout.top, cutoutTop));
-            mInsetLeft = statusCutout.left;
-            mInsetRight = statusCutout.right;
-            mInsetBottom = Math.max(getSystemNavigationBarHeight(getContext()), nav.bottom);
+            mInsetTop = Math.max(getSystemStatusBarHeight(getContext()), Math.max(system.top, cutoutTop));
+            mInsetLeft = system.left;
+            mInsetRight = system.right;
+            mInsetBottom = Math.max(getSystemNavigationBarHeight(getContext()), system.bottom);
             updateToolbarMargins();
             invalidate();
         }
@@ -534,12 +561,12 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
                 if (isLandscape) {
                     lp.width = ViewGroup.LayoutParams.WRAP_CONTENT;
                     lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-                    lp.setMargins(0, Math.max(dp(8), mInsetTop), 0, 0);
+                    lp.setMargins(mInsetLeft, Math.max(dp(8), mInsetTop), mInsetRight, mInsetBottom);
                 } else {
                     lp.width = ViewGroup.LayoutParams.MATCH_PARENT;
                     lp.gravity = Gravity.TOP;
                     int topMargin = Math.max(dp(36), mInsetTop + dp(6));
-                    lp.setMargins(dp(10) + mInsetLeft, topMargin, dp(10) + mInsetRight, 0);
+                    lp.setMargins(dp(10) + mInsetLeft, topMargin, dp(10) + mInsetRight, mInsetBottom);
                 }
                 mTopToolbar.setLayoutParams(lp);
             }
@@ -747,8 +774,8 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
         rebuildActiveLayout();
     }
 
-    private LinearLayout createTopToolbar() {
-        LinearLayout bar = new LinearLayout(getContext());
+    private EditorToolbar createTopToolbar() {
+        EditorToolbar bar = new EditorToolbar();
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setBackground(M3.shape(getContext(), M3.RADIUS_PANEL, 0xF0181825, M3.COLOR_BORDER_STRONG, 1.0f));
@@ -762,11 +789,98 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
 
         addTool(bar, getContext().getString(R.string.hud_overlay_toolbar_layout),
                 Color.WHITE, true, this::showLayoutOptionsChooser);
+        mSnapButton = createSnapButton();
+        bar.addView(mSnapButton, createToolButtonLayoutParams(true));
         // EXIT prompts for saving first.
         addTool(bar, getContext().getString(R.string.hud_overlay_toolbar_exit),
                 M3.COLOR_ERROR, true, this::requestExit);
 
         return bar;
+    }
+
+    private ToggleButton createSnapButton() {
+        ToggleButton button = new ToggleButton(getContext(), null, android.R.attr.buttonBarButtonStyle);
+        CharSequence label = getContext().getText(R.string.hud_overlay_toolbar_snap);
+        button.setTextOn(label);
+        button.setTextOff(label);
+
+        int[] checked = {android.R.attr.state_checked};
+        StateListDrawable background = new StateListDrawable();
+        background.addState(checked, M3.createRippleDrawable(getContext(), M3.RADIUS_CHIP,
+                M3.COLOR_PRIMARY_CONTAINER, 0x5580DEEA, M3.COLOR_PRIMARY));
+        background.addState(StateSet.WILD_CARD, createToolButtonBackground());
+        button.setBackground(background);
+        styleToolButton(button, label);
+        button.setTextColor(new ColorStateList(new int[][] {checked, StateSet.WILD_CARD},
+                new int[] {M3.COLOR_PRIMARY, Color.WHITE}));
+
+        button.setChecked(mPrefs.getBoolean(PREF_KEY_SNAP_ENABLED, true));
+        button.setOnClickListener(v -> {
+            mPrefs.edit().putBoolean(PREF_KEY_SNAP_ENABLED, button.isChecked()).apply();
+            if (!button.isChecked()) {
+                clearGuides();
+                mWasSnapped = false;
+                invalidate();
+            }
+        });
+        return button;
+    }
+
+    private final class EditorToolbar extends LinearLayout {
+        private final GestureDetector mLongPressDetector;
+        private boolean mDragging;
+        private int mDragPointerId;
+        private float mDragOffsetX;
+        private float mDragOffsetY;
+
+        EditorToolbar() {
+            super(HudOverlayView.this.getContext());
+            mLongPressDetector = new GestureDetector(getContext(), new GestureDetector.SimpleOnGestureListener() {
+                @Override
+                public void onLongPress(MotionEvent event) {
+                    if (!isShown()) return;
+
+                    mDragging = true;
+                    mDragPointerId = event.getPointerId(0);
+                    mDragOffsetX = event.getRawX() - getX();
+                    mDragOffsetY = event.getRawY() - getY();
+
+                    // Release the pressed button before taking over the gesture.
+                    MotionEvent cancel = MotionEvent.obtain(event);
+                    cancel.setAction(MotionEvent.ACTION_CANCEL);
+                    EditorToolbar.super.dispatchTouchEvent(cancel);
+                    cancel.recycle();
+                    performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                }
+            });
+            mLongPressDetector.setOnDoubleTapListener(null);
+        }
+
+        @Override
+        public boolean dispatchTouchEvent(MotionEvent event) {
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) mDragging = false;
+            mLongPressDetector.onTouchEvent(event);
+            if (!mDragging) {
+                super.dispatchTouchEvent(event);
+            } else if (action == MotionEvent.ACTION_MOVE && event.getPointerId(0) == mDragPointerId) {
+                moveWithinBounds(event.getRawX() - mDragOffsetX, event.getRawY() - mDragOffsetY);
+            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                mDragging = false;
+            }
+            return true;
+        }
+
+        void moveWithinBounds(float x, float y) {
+            int availableX = Math.max(0, HudOverlayView.this.getWidth() - getWidth());
+            int availableY = Math.max(0, HudOverlayView.this.getHeight() - getHeight());
+            float minX = Math.min(mInsetLeft, availableX);
+            float maxX = Math.max(minX, availableX - mInsetRight);
+            float minY = Math.min(mInsetTop, availableY);
+            float maxY = Math.max(minY, availableY - mInsetBottom);
+            setX(Math.max(minX, Math.min(x, maxX)));
+            setY(Math.max(minY, Math.min(y, maxY)));
+        }
     }
 
     private LinearLayout.LayoutParams createToolButtonLayoutParams(boolean hasLeftMargin) {
@@ -786,72 +900,148 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
                 ? R.string.hud_overlay_copy_portrait_here
                 : R.string.hud_overlay_copy_landscape_here);
 
-        final String[] options = new String[] {
-                getContext().getString(R.string.hud_layout_1),
-                getContext().getString(R.string.hud_layout_2),
-                getContext().getString(R.string.hud_layout_3),
+        SpannableString clearOption = new SpannableString(
+                getContext().getText(R.string.hud_overlay_clear_active_layout));
+        clearOption.setSpan(new ForegroundColorSpan(M3.COLOR_ERROR), 0, clearOption.length(),
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+
+        final CharSequence[] options = new CharSequence[] {
+                getContext().getString(R.string.hud_overlay_layout_export),
+                getContext().getString(R.string.hud_overlay_layout_import),
                 copyOption,
                 getContext().getString(R.string.hud_overlay_productivity_preset),
                 getContext().getString(R.string.hud_overlay_user_portrait_hotkeys_layout),
-                getContext().getString(R.string.hud_overlay_clear_active_layout)
+                clearOption
         };
         mInspectorView.setVisibility(GONE);
         AlertDialog dialog = styleDialog(darkDialog()
                 .setTitle(R.string.hud_overlay_layout_options_title)
-                .setItems(options, (d, which) -> {
-                    if (!mIsEditMode) return;
-                    if (which < 3) {
-                        switchLayoutSlot(which);
-                        return;
-                    }
-                    which -= 3;
-                    mHasUnsavedChanges = true;
-                    HudLayout dst = getActiveLayout();
-                    if (which == 0) {
-                        // Copy from opposite layout
-                        HudLayout src = mProfile.getLayout(mLayoutSlot, !isLandscape, false);
-                        dst.floatingButtons.clear();
-                        for (HudButton b : src.floatingButtons) {
-                            dst.floatingButtons.add(b.duplicate());
-                        }
-                        selectButton(null, null);
-                        rebuildActiveLayout();
-                        Toast.makeText(getContext(), R.string.hud_overlay_copied, Toast.LENGTH_SHORT).show();
-                    } else if (which == 1) {
-                        // Load Desktop / Productivity Preset (10% Inset)
-                        dst.floatingButtons.clear();
-                        HudLayout preset = HudLayoutProfile.createProductivityLayout(isLandscape);
-                        for (HudButton b : preset.floatingButtons) {
-                            dst.floatingButtons.add(b.duplicate());
-                        }
-                        selectButton(null, null);
-                        rebuildActiveLayout();
-                        Toast.makeText(getContext(), R.string.hud_overlay_productivity_preset_loaded, Toast.LENGTH_SHORT).show();
-                    } else if (which == 2) {
-                        // Load User Portrait Hotkeys Layout
-                        dst.floatingButtons.clear();
-                        HudLayout preset = HudLayoutProfile.createDefaultPortraitLayout();
-                        for (HudButton b : preset.floatingButtons) {
-                            dst.floatingButtons.add(b.duplicate());
-                        }
-                        selectButton(null, null);
-                        rebuildActiveLayout();
-                        Toast.makeText(getContext(), R.string.hud_overlay_user_portrait_layout_loaded, Toast.LENGTH_SHORT).show();
-                    } else if (which == 3) {
-                        // Clear
-                        dst.floatingButtons.clear();
-                        selectButton(null, null);
-                        rebuildActiveLayout();
-                        Toast.makeText(getContext(), R.string.hud_overlay_layout_cleared, Toast.LENGTH_SHORT).show();
-                    }
-                    d.dismiss();
-                })
+                .setItems(options, null)
                 .setOnDismissListener(d -> {
                     if (mSelectedButton != null) mInspectorView.setVisibility(VISIBLE);
                 })
                 .setNegativeButton(R.string.hud_overlay_cancel, null)
                 .create());
+        dialog.getListView().addHeaderView(createLayoutSlotRow(dialog), null, false);
+        dialog.getListView().setItemsCanFocus(true);
+        dialog.getListView().setOnItemClickListener((parent, view, position, id) -> {
+            if (mIsEditMode) {
+                int which = position - dialog.getListView().getHeaderViewsCount();
+                if (which == 0 || which == 1) {
+                    dialog.dismiss();
+                    if (which == 0) exportCurrentLayout();
+                    else importCurrentLayout();
+                    return;
+                }
+                mHasUnsavedChanges = true;
+                HudLayout dst = getActiveLayout();
+                if (which == 2) {
+                    // Copy from opposite layout
+                    HudLayout src = mProfile.getLayout(mLayoutSlot, !isLandscape, false);
+                    dst.floatingButtons.clear();
+                    for (HudButton b : src.floatingButtons) {
+                        dst.floatingButtons.add(b.duplicate());
+                    }
+                    selectButton(null, null);
+                    rebuildActiveLayout();
+                    Toast.makeText(getContext(), R.string.hud_overlay_copied, Toast.LENGTH_SHORT).show();
+                } else if (which == 3) {
+                    // Load Desktop / Productivity Preset (10% Inset)
+                    dst.floatingButtons.clear();
+                    HudLayout preset = HudLayoutProfile.createProductivityLayout(isLandscape);
+                    for (HudButton b : preset.floatingButtons) {
+                        dst.floatingButtons.add(b.duplicate());
+                    }
+                    selectButton(null, null);
+                    rebuildActiveLayout();
+                    Toast.makeText(getContext(), R.string.hud_overlay_productivity_preset_loaded, Toast.LENGTH_SHORT).show();
+                } else if (which == 4) {
+                    // Load User Portrait Hotkeys Layout
+                    dst.floatingButtons.clear();
+                    HudLayout preset = HudLayoutProfile.createDefaultPortraitLayout();
+                    for (HudButton b : preset.floatingButtons) {
+                        dst.floatingButtons.add(b.duplicate());
+                    }
+                    selectButton(null, null);
+                    rebuildActiveLayout();
+                    Toast.makeText(getContext(), R.string.hud_overlay_user_portrait_layout_loaded, Toast.LENGTH_SHORT).show();
+                } else if (which == 5) {
+                    // Clear
+                    dst.floatingButtons.clear();
+                    selectButton(null, null);
+                    rebuildActiveLayout();
+                    Toast.makeText(getContext(), R.string.hud_overlay_layout_cleared, Toast.LENGTH_SHORT).show();
+                }
+            }
+            dialog.dismiss();
+        });
         dialog.show();
+    }
+
+    private void exportCurrentLayout() {
+        try {
+            mLayoutDocuments.exportLayout(mLayoutSlot, mProfile.exportSlot(mLayoutSlot));
+        } catch (JSONException e) {
+            Log.w("HudOverlayView", "Could not serialize HUD layout slot", e);
+            Toast.makeText(getContext(), R.string.hud_overlay_layout_export_failed, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void importCurrentLayout() {
+        int slot = mLayoutSlot;
+        HudLayoutProfile profile = mProfile;
+        mLayoutDocuments.importLayout(document -> {
+            if (!mIsEditMode || mProfile != profile) return false;
+            profile.importSlot(document, 0, slot);
+            mHasUnsavedChanges = true;
+            if (slot == mLayoutSlot) {
+                selectButton(null, null);
+                rebuildActiveLayout();
+            }
+            return true;
+        });
+    }
+
+    private View createLayoutSlotRow(AlertDialog dialog) {
+        Context context = dialog.getContext();
+        LinearLayout row = (LinearLayout) LayoutInflater.from(context)
+                .inflate(R.layout.hud_layout_slot_row, dialog.getListView(), false);
+        TextView label = row.findViewById(R.id.hud_layout_slot_label);
+        // Draw the border inside the touch target to keep it closer to the text.
+        int borderInset = dp(6);
+        int textPadding = dp(2);
+
+        for (int slot = 0; slot < 3; slot++) {
+            final int slotIndex = slot;
+            boolean active = slot == mLayoutSlot;
+            Button button = new Button(context, null, android.R.attr.buttonBarButtonStyle);
+            button.setText(context.getString(R.string.hud_overlay_layout_slot_button, slot + 1));
+            button.setTextSize(TypedValue.COMPLEX_UNIT_PX, label.getTextSize());
+            button.setTypeface(Typeface.DEFAULT_BOLD);
+            button.setGravity(Gravity.CENTER);
+            button.setAllCaps(false);
+            button.setSingleLine(false);
+            button.setMaxLines(2);
+            button.setEllipsize(TextUtils.TruncateAt.END);
+            button.setMinHeight(dp(48));
+            button.setSelected(active);
+            button.setTextColor(active ? M3.COLOR_PRIMARY : M3.COLOR_TEXT_PRIMARY);
+            button.setBackground(new InsetDrawable(M3.createRippleDrawable(context, M3.RADIUS_CHIP,
+                    active ? M3.COLOR_PRIMARY_CONTAINER : 0x22FFFFFF,
+                    active ? 0x5580DEEA : 0x44FFFFFF,
+                    active ? M3.COLOR_PRIMARY : M3.COLOR_BORDER_SUBTLE), 0, borderInset, 0, borderInset));
+            button.setPaddingRelative(textPadding, borderInset + textPadding,
+                    textPadding, borderInset + textPadding);
+            button.setOnClickListener(v -> {
+                if (mIsEditMode) switchLayoutSlot(slotIndex);
+                dialog.dismiss();
+            });
+
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            params.setMarginStart(dp(4));
+            row.addView(button, params);
+        }
+        return row;
     }
 
     // Modal chooser for the "what kind of widget do you want to add?"
@@ -1011,7 +1201,7 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
 
     /**
      * Append a button to the editor toolbar. Used by the floating-control editor
-     * to expose the keyboard layer next to SAVE / ADD / SNAP / LAYOUT / EXIT.
+     * to expose the keyboard layer next to SAVE / ADD / LAYOUT / SNAP / EXIT.
      */
     public Button addToolbarButton(CharSequence label, Runnable onClick) {
         if (mTopToolbar == null) return null;
@@ -1021,7 +1211,9 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
     /** One toolbar button; every button in the editor bar is built like this. */
     private Button addTool(LinearLayout bar, CharSequence label, int textColor,
                            boolean hasLeftMargin, Runnable onClick) {
-        Button b = createToolButton(label.toString());
+        Button b = new Button(getContext(), null, android.R.attr.buttonBarButtonStyle);
+        b.setBackground(createToolButtonBackground());
+        styleToolButton(b, label);
         b.setTextColor(textColor);
         if (onClick != null) b.setOnClickListener(v -> onClick.run());
         bar.addView(b, createToolButtonLayoutParams(hasLeftMargin));
@@ -1058,24 +1250,21 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
         return null;
     }
 
-    // Material-style flat button. All top-bar buttons share the rounded
-    // 8dp Material surface, the same corner radius the rest of the
-    // editor UI uses. Background is a subtle translucent white so the
-    // chrome blends with the dark scrim above Niri.
-    private Button createToolButton(String label) {
-        Button b = new Button(getContext(), null, android.R.attr.buttonBarButtonStyle);
+    private Drawable createToolButtonBackground() {
+        return M3.createRippleDrawable(getContext(), M3.RADIUS_CHIP,
+                0x22FFFFFF, 0x44FFFFFF, M3.COLOR_BORDER_SUBTLE);
+    }
+
+    private void styleToolButton(Button b, CharSequence label) {
         b.setText(label);
         b.setAllCaps(true);
         b.setTextSize(11f);
         b.setTypeface(Typeface.DEFAULT_BOLD);
-        b.setTextColor(Color.WHITE);
-        b.setBackground(M3.createRippleDrawable(getContext(), M3.RADIUS_CHIP, 0x22FFFFFF, 0x44FFFFFF, M3.COLOR_BORDER_SUBTLE));
-        b.setPadding(dp(10), dp(4), dp(10), dp(4));
+        b.setPadding(dp(4), dp(4), dp(4), dp(4));
         b.setGravity(Gravity.CENTER);
         b.setSingleLine(true);
         b.setMinWidth(dp(44));
         b.setMinHeight(dp(30));
-        return b;
     }
 
     @Override
@@ -1094,6 +1283,14 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
             if (mSelectedButton != null) placeInspector(mSelectedButton);
             else if (mInspectorView != null) mInspectorView.adaptSize(getWidth(), getHeight());
         });
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        if (mTopToolbar != null && mTopToolbar.getVisibility() == VISIBLE) {
+            mTopToolbar.moveWithinBounds(mTopToolbar.getX(), mTopToolbar.getY());
+        }
     }
 
     @Override
@@ -1442,7 +1639,7 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
                                 view.getWidth(), view.getHeight()));
                     }
 
-                    if (mDropTargetGroup == null) {
+                    if (mSnapButton.isChecked() && mDropTargetGroup == null) {
                         RectF candidate = new RectF(targetX, targetY,
                                 targetX + view.getWidth(), targetY + view.getHeight());
                         List<RectF> siblings = getSiblingBounds(model);
@@ -1463,6 +1660,9 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
                             view.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
                         }
                         mWasSnapped = isSnapped;
+                    } else if (mDropTargetGroup == null) {
+                        snappedX = Math.max(0, Math.min(getWidth() - view.getWidth(), targetX));
+                        snappedY = Math.max(0, Math.min(getHeight() - view.getHeight(), targetY));
                     }
 
                     view.setX(snappedX);
@@ -1801,17 +2001,24 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
             else if ("toggle_vk".equals(action.systemCommand)) mHost.toggleVirtualKeyboard();
             else if ("toggle_hud_hidden".equals(action.systemCommand)) toggleHudHidden();
             else if ("open_settings".equals(action.systemCommand)) mHost.openSettings();
-            else if ("mouse_left".equals(action.systemCommand)) {
-                mHost.sendMouseButton(0x110, true);
-                postDelayed(() -> mHost.sendMouseButton(0x110, false), 50);
-            } else if ("mouse_right".equals(action.systemCommand)) {
-                mHost.sendMouseButton(0x111, true);
-                postDelayed(() -> mHost.sendMouseButton(0x111, false), 50);
-            } else if ("mouse_middle".equals(action.systemCommand)) {
-                mHost.sendMouseButton(0x112, true);
-                postDelayed(() -> mHost.sendMouseButton(0x112, false), 50);
-            }
+            else if (action.mouseButtonCode() >= 0) sendMouseButtonClick(action.mouseButtonCode());
         }
+    }
+
+    private void dispatchHeldHudAction(HudAction action, boolean isDown) {
+        if (action == null || mHost == null) return;
+        if (HudAction.TYPE_KEY.equals(action.type)
+                || HudAction.TYPE_MODIFIER.equals(action.type)) {
+            if (action.code > 0) mHost.sendKey(isDown ? 0 : 1, action.code);
+        } else if (HudAction.TYPE_SYSTEM.equals(action.type)) {
+            int button = action.mouseButtonCode();
+            if (button >= 0) mHost.sendMouseButton(button, isDown);
+        }
+    }
+
+    private void sendMouseButtonClick(int button) {
+        mHost.sendMouseButton(button, true);
+        postDelayed(() -> mHost.sendMouseButton(button, false), 50);
     }
 
     private int dp(int val) {

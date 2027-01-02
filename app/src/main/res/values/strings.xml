@@ -57,22 +57,25 @@
     <string name="accessibility_filter_win_key_hint">Leave Win/Meta keys and Meta-modified shortcuts to Android. Requires the Accessibility service.</string>
 
     <!-- Extra keys bar -->
-    <string name="extra_keys_switch">Extra Keys Bar (special keys)</string>
-    <string name="extra_keys_hint">Show a Termux-style bottom bar with ESC/TAB/CTRL/ALT/arrows/PgUp etc. The display area shrinks to make room; the bar rises together with the soft keyboard. Takes effect on next return to the desktop view.</string>
+    <string name="extra_keys_switch">Extra Keys Bar</string>
+    <string name="extra_keys_hint">Show a Termux-style bottom bar with ESC/TAB/CTRL/ALT/arrows/PgUp etc.</string>
     <string name="auto_show_switch">Auto-show extra keys with keyboard</string>
     <string name="auto_show_hint">When ON, the extra keys bar follows the soft keyboard. When OFF, keyboard visibility does not change the bar; toggle it manually in Settings or with a configured user action.</string>
 
     <!-- Custom layout editor -->
     <string name="btn_load_default">Load default template</string>
-    <string name="btn_load_file">Load from file…</string>
+    <string name="btn_load_file">Load from file</string>
     <string name="layout_hint">Define the extra-keys bar as JSON: \"rows\" is an array of rows, each an array of keys. A key has a \"label\" and a \"type\" (key/text/modifier/keyboard/vkeyboard/settings). \"key\"/\"modifier\" take an evdev \"code\"; \"text\" takes \"text\"; any key may add \"repeat\":true or a nested \"popup\". Invalid JSON falls back to the default. Takes effect on next return to the desktop.</string>
     <string name="layout_status_default">Using built-in default layout</string>
     <string name="layout_status_valid">✓ Valid layout</string>
     <string name="layout_status_invalid">✗ %1$s</string>
 
     <!-- Touchpad -->
-    <string name="touchpad_mode_switch">Touchpad Mode (relative movement)</string>
-    <string name="touchpad_hint">ON: finger slides move mouse cursor (relative). OFF: touch maps directly to screen (absolute).</string>
+    <string name="touchpad_mode_label">Touchpad Mode</string>
+    <string name="touchpad_mode_absolute">Absolute</string>
+    <string name="touchpad_mode_relative">Relative</string>
+    <string name="touchpad_mode_disabled">Disabled</string>
+    <string name="touchpad_hint">Disabled ignores finger input on the desktop.</string>
     <string name="mouse_sensitivity_label">Mouse Sensitivity (Acceleration)</string>
     <string name="mouse_accel_value">%1$.1fx</string>
     <string name="pointer_capture_switch">Capture external pointer devices when possible</string>
@@ -95,7 +98,7 @@
 
     <!-- Connection -->
     <string name="socket_path_label">Daemon socket path</string>
-    <string name="root_switch">Connect with root (helper)</string>
+    <string name="root_switch">Connect with root</string>
     <string name="root_hint">Launches a root helper (su) that connects to the socket and passes the connection back to the app. Takes effect on next connect (reopen the app).</string>
     <string name="mic_switch">Forward microphone to desktop</string>
     <string name="mic_hint">Desktop audio always plays through this device\'s speaker. Enabling this also sends the mic the other way. Takes effect on next connect (reopen the app).</string>
@@ -104,8 +107,8 @@
     <string name="audio_keepalive_switch">Audio keep-alive</string>
     <string name="audio_keepalive_hint">Keep the audio output stream running so short Linux sounds (volume ticks, key clicks) always play instantly. Costs a little standby power. Off: the audio path sleeps after ~1.5 s of desktop silence and wakes for the next sound. If the audible latency does not match your preference, you may need to tune the Audio latency presets below.</string>
     <string name="audio_latency_title">Audio latency</string>
-    <string name="latency_speaker_label">Speaker (desktop → phone)</string>
-    <string name="latency_mic_label">Microphone (phone → desktop)</string>
+    <string name="latency_speaker_label">Speaker (Desktop → Android)</string>
+    <string name="latency_mic_label">Microphone (Android → Desktop)</string>
     <string name="latency_hint">Lower presets cut latency but can cause crackles/dropouts on a busy device. Applies when you return to the desktop view.</string>
 
     <!-- Resolution -->
@@ -169,8 +172,7 @@
     <string name="toast_hud_layout">Floating HUD: layout %1$d</string>
     <string name="toast_no_picker">No file picker available</string>
     <string name="toast_read_failed">Could not read file</string>
-    <string name="toast_touchpad_mode_relative">Touchpad mode switched to relative</string>
-    <string name="toast_touchpad_mode_absolute">Touchpad mode switched to absolute</string>
+    <string name="toast_touchpad_mode">Touchpad mode switched to %1$s</string>
     <string name="toast_screen_orientation">Screen orientation switched to %1$s</string>
 
     <!-- Hardware key names -->
@@ -293,15 +295,24 @@
     <string name='hud_overlay_toolbar_save'>SAVE</string>
     <string name='hud_overlay_toolbar_add'>ADD</string>
     <string name='hud_overlay_toolbar_layout'>LAYOUT</string>
+    <string name='hud_overlay_toolbar_snap'>SNAP</string>
     <string name='hud_overlay_toolbar_exit'>EXIT</string>
     <string name='hud_overlay_copy_portrait_here'>Copy Portrait Layout Here</string>
     <string name='hud_overlay_copy_landscape_here'>Copy Landscape Layout Here</string>
-    <string name='hud_overlay_productivity_preset'>Desktop / Productivity Preset (10% Inset)</string>
+    <string name='hud_overlay_productivity_preset'>Desktop / Productivity Preset</string>
     <string name='hud_overlay_user_portrait_hotkeys_layout'>Portrait Hotkey Preset</string>
     <string name='hud_overlay_clear_active_layout'>Clear Active Layout</string>
     <string name='hud_overlay_layout_options_title'>Layout Options &amp; Presets</string>
+    <string name='hud_overlay_layout_slot_label'>Layout slot</string>
+    <string name='hud_overlay_layout_slot_button'>Layout %1$d</string>
+    <string name='hud_overlay_layout_export'>Export current layout</string>
+    <string name='hud_overlay_layout_import'>Import and replace current layout</string>
+    <string name='hud_overlay_layout_exported'>Layout exported.</string>
+    <string name='hud_overlay_layout_imported'>Layout imported. Tap Save to keep it.</string>
+    <string name='hud_overlay_layout_export_failed'>Could not export the layout.</string>
+    <string name='hud_overlay_layout_import_failed'>Could not import the layout.</string>
     <string name='hud_overlay_copied'>Layout Copied</string>
-    <string name='hud_overlay_productivity_preset_loaded'>Desktop / Productivity Preset (10% Inset) Loaded</string>
+    <string name='hud_overlay_productivity_preset_loaded'>Desktop / Productivity Preset Loaded</string>
     <string name='hud_overlay_user_portrait_layout_loaded'>Portrait Hotkey Preset Loaded</string>
     <string name='hud_overlay_layout_cleared'>Layout Cleared</string>
     <string name='hud_overlay_add_standard_key_button'>Standard Key Button</string>
@@ -360,6 +371,7 @@
     <string name='hud_group_add_existing'>Move existing key in</string>
     <string name='hud_color_theme'>Color Theme:</string>
     <string name='hud_haptic_feedback'>Haptic Feedback</string>
+    <string name='hud_touchpad_smoothing'>Pointer smoothing</string>
     <string name='hud_resize_panel'>Drag to resize the properties panel</string>
     <string name='hud_properties_title'>%1$s PROPERTIES</string>
     <string name='hud_orientation_vertical'>VERTICAL</string>
@@ -389,6 +401,7 @@
     <string name='hud_controls_switch'>Show floating HUD controls</string>
     <string name='hud_controls_hint'>Show editable touchpad, D-pad, stick and shortcut controls.</string>
     <string name='hud_edit_layout'>Edit floating control layout</string>
+    <string name='hud_edit_layout_hint'>Interactively customize the functions, position, and appearance of floating controls.</string>
 
     <!-- PC keyboard UI labels -->
     <string name="pc_keyboard_title">Virtual keyboard</string>

@@ -107,9 +107,10 @@ final class SettingsBackup {
                 throw new JSONException("Invalid numeric preference");
             }
             String expected = KNOWN_TYPES.get(key);
-            // Older app versions stored cutout handling as a boolean.
-            boolean legacyCutout = DisplayCutoutMode.KEY.equals(key) && value instanceof Boolean;
-            if (expected != null && !expected.equals(type) && !legacyCutout)
+            // Older versions stored these modes as switches.
+            boolean legacySwitch = value instanceof Boolean
+                && (DisplayCutoutMode.KEY.equals(key) || TouchpadMode.KEY.equals(key));
+            if (expected != null && !expected.equals(type) && !legacySwitch)
                 throw new JSONException("Incorrect type for " + key);
             settings.put(key, value);
         }
@@ -172,7 +173,7 @@ final class SettingsBackup {
                 "anland_window_brightness"}) types.put(key, "float");
         for (String key : new String[]{"socket_path", "extra_keys_layout", "screen_orientation",
                 "hud_layout_profile_v2",
-                "transform_captured_pointer", DisplayCutoutMode.KEY, PcKeyboardSettings.HIDDEN_KEYS,
+                "transform_captured_pointer", DisplayCutoutMode.KEY, TouchpadMode.KEY, PcKeyboardSettings.HIDDEN_KEYS,
                 UserActions.VOLUME_UP,
                 UserActions.VOLUME_DOWN, UserActions.BACK_BUTTON, UserActions.NOTIFICATION_TAP,
                 UserActions.NOTIFICATION_FIRST_BUTTON, UserActions.NOTIFICATION_SECOND_BUTTON,
@@ -181,9 +182,9 @@ final class SettingsBackup {
                 "accessibility_key_intercept", "accessibility_key_intercept_automatically",
                 "filter_out_win_key",
                 "extra_keys_bar", "auto_show_extra_keys",
-                "keyboard_floating", "settings_notification", "pip_mode", "touchpad_mode",
+                "keyboard_floating", "settings_notification", "pip_mode",
                 "pointer_capture", "scroll_reverse", "back_opens_extra_keys",
-                "use_hud_overlay", "hud_hidden_mode", PcKeyboardSettings.VIBRATION_ENABLED,
+                "use_hud_overlay", "hud_hidden_mode", "hud_snap_enabled", PcKeyboardSettings.VIBRATION_ENABLED,
                 PcKeyboardSettings.SPLIT_ENABLED}) types.put(key, "boolean");
         return types;
     }

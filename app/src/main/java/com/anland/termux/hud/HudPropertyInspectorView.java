@@ -4,13 +4,18 @@ import com.anland.termux.R;
 import com.anland.termux.theme.M3;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
 import android.graphics.Typeface;
+import android.graphics.drawable.ShapeDrawable;
+import android.graphics.drawable.shapes.Shape;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
+import android.view.ContextThemeWrapper;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -112,16 +117,19 @@ public final class HudPropertyInspectorView extends LinearLayout {
     private Button mBtnPickPopupAction;
     private LinearLayout mPopupActionRow;
     private LinearLayout mSuperGestureOptions;
-    // TrackPoint mode toggle row: visible only for the trackpoint widget.
-    // Two buttons (MOUSE / SCROLL) plus a small status text underneath.
+    // TrackPoint options are shared by trackpoint, touchpad, and scrollbar widgets.
+    // The mode section is hidden for touchpads because they have no selectable mode.
     private LinearLayout mTrackPointOptions;
+    private LinearLayout mTrackPointModeSection;
     private Button mBtnTrackPointMode;
     private SeekBar mTrackSensitivitySeekBar;
     private EditText mTrackSensitivityInput;
     private SeekBar mTrackDeadzoneSeekBar;
     private EditText mTrackDeadzoneInput;
     // Per-button haptic toggle
-    private android.widget.Switch mHapticSwitch;
+    private Switch mHapticSwitch;
+    // Touchpad-only low-pass filter toggle
+    private Switch mTouchpadSmoothingSwitch;
     private Button mBtnDelete;
     private Button mBtnDuplicate;
     private boolean mConfirmDeleteActive = false;
@@ -374,8 +382,7 @@ public final class HudPropertyInspectorView extends LinearLayout {
             }
         }));
         mSizeSection.addView(createNudgeControls());
-        Button appearanceButton = createBadgeButton(getString(R.string.hud_appearance));
-        appearanceButton.setOnClickListener(v -> showPage(1));
+        Button appearanceButton = createPageEntryButton(R.string.hud_appearance, 1);
         content.addView(appearanceButton, new LinearLayout.LayoutParams(
                 LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
         mAppearancePage.addView(mSizeSection);
@@ -400,20 +407,22 @@ public final class HudPropertyInspectorView extends LinearLayout {
         mMainActionRow = createLabelValueRow(getString(R.string.hud_main_action), null, mBtnPickMainAction);
         content.addView(mMainActionRow);
 
-        // Hold-to-repeat: replaces the legacy extra-keys bar behaviour where
-        // arrows / backspace / page keys kept firing while held.
-        mRepeatSwitch = new Switch(getContext());
+        // Hold-to-repeat uses a real Switch so the control remains visible in
+        // the fullscreen editor's legacy theme.
+        mRepeatSwitch = new Switch(new ContextThemeWrapper(getContext(), android.R.style.Theme_Material));
+        M3.styleSwitch(mRepeatSwitch);
         mRepeatSwitch.setText(R.string.hud_hold_to_repeat);
-        mRepeatSwitch.setTextSize(13);
-        mRepeatSwitch.setTextColor(Color.WHITE);
+        mRepeatSwitch.setMinHeight(dp(48));
+        mRepeatSwitch.setSwitchPadding(dp(8));
         mRepeatSwitch.setOnCheckedChangeListener((v, checked) -> {
             if (mIsProgrammaticChange || mActiveButton == null) return;
             if (mActiveButton.action == null) mActiveButton.action = new HudAction();
             mActiveButton.action.repeat = checked;
+            if (checked) mActiveButton.longPressAction = null;
+            bindButton(mActiveButton);
             if (mCallback != null) mCallback.onModelChanged(mActiveButton);
         });
-        mConditionButton = createBadgeButton(getString(R.string.hud_conditions));
-        mConditionButton.setOnClickListener(v -> showPage(2));
+        mConditionButton = createPageEntryButton(R.string.hud_conditions, 2);
         content.addView(mConditionButton, new LinearLayout.LayoutParams(
                 LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
@@ -437,7 +446,8 @@ public final class HudPropertyInspectorView extends LinearLayout {
             if (mCallback != null) mCallback.onModelChanged(mActiveButton);
         });
         mConditionPage.addView(sendMode);
-        mConditionPage.addView(mRepeatSwitch);
+        mConditionPage.addView(mRepeatSwitch, new LayoutParams(
+                LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
         mBtnPickPopupAction = createBadgeButton(unassignedLabel());
         mBtnPickPopupAction.setOnClickListener(v -> {
@@ -555,7 +565,9 @@ public final class HudPropertyInspectorView extends LinearLayout {
         mTrackPointOptions = new LinearLayout(getContext());
         mTrackPointOptions.setOrientation(VERTICAL);
         mTrackPointOptions.setPadding(0, dp(6), 0, 0);
-        mTrackPointOptions.addView(createSectionLabel(getString(R.string.hud_trackpoint_mode)));
+        mTrackPointModeSection = new LinearLayout(getContext());
+        mTrackPointModeSection.setOrientation(VERTICAL);
+        mTrackPointModeSection.addView(createSectionLabel(getString(R.string.hud_trackpoint_mode)));
         mBtnTrackPointMode = createBadgeButton(getString(R.string.hud_mode_mouse));
         mBtnTrackPointMode.setOnClickListener(v -> {
             if (mActiveButton == null) return;
@@ -579,7 +591,8 @@ public final class HudPropertyInspectorView extends LinearLayout {
             mBtnTrackPointMode.setText(trackpointModeLabel(next));
             if (mCallback != null) mCallback.onModelChanged(mActiveButton);
         });
-        mTrackPointOptions.addView(createLabelValueRow(getString(R.string.hud_mode), null, mBtnTrackPointMode));
+        mTrackPointModeSection.addView(createLabelValueRow(getString(R.string.hud_mode), null, mBtnTrackPointMode));
+        mTrackPointOptions.addView(mTrackPointModeSection);
 
         mTrackSensitivitySeekBar = new SeekBar(getContext());
         mTrackSensitivityInput = createExactNumberInput();
@@ -598,6 +611,21 @@ public final class HudPropertyInspectorView extends LinearLayout {
                 if (mCallback != null) mCallback.onModelChanged(mActiveButton);
             }
         }));
+        mTouchpadSmoothingSwitch = new Switch(new ContextThemeWrapper(getContext(), android.R.style.Theme_Material));
+        M3.styleSwitch(mTouchpadSmoothingSwitch);
+        mTouchpadSmoothingSwitch.setText(R.string.hud_touchpad_smoothing);
+        mTouchpadSmoothingSwitch.setTextColor(0xFFCCCCCC);
+        mTouchpadSmoothingSwitch.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 12);
+        mTouchpadSmoothingSwitch.setMinHeight(dp(48));
+        mTouchpadSmoothingSwitch.setSwitchPadding(dp(8));
+        mTouchpadSmoothingSwitch.setOnCheckedChangeListener((v, checked) -> {
+            if (mIsProgrammaticChange) return;
+            if (mActiveButton != null && HudButton.WIDGET_TOUCHPAD.equals(mActiveButton.widgetType)) {
+                mActiveButton.touchpadSmoothing = checked;
+                if (mCallback != null) mCallback.onModelChanged(mActiveButton);
+            }
+        });
+        mTrackPointOptions.addView(mTouchpadSmoothingSwitch);
         content.addView(mTrackPointOptions);
 
         // Group container options: add / rebind / remove child keys.
@@ -636,13 +664,14 @@ public final class HudPropertyInspectorView extends LinearLayout {
         mColorThemeRow = (LinearLayout) createColorPresetsRow();
         mAppearancePage.addView(mColorThemeRow);
 
-        // Per-button Haptic Feedback toggle
-        mHapticSwitch = new android.widget.Switch(getContext());
+        // The fullscreen activity's legacy theme has no switch thumb or track.
+        mHapticSwitch = new Switch(new ContextThemeWrapper(getContext(), android.R.style.Theme_Material));
         M3.styleSwitch(mHapticSwitch);
-        mHapticSwitch.setText(getString(R.string.hud_haptic_feedback));
+        mHapticSwitch.setText(R.string.hud_haptic_feedback);
         mHapticSwitch.setTextColor(0xFFCCCCCC);
         mHapticSwitch.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 12);
-        mHapticSwitch.setPadding(0, dp(6), 0, dp(6));
+        mHapticSwitch.setMinHeight(dp(48));
+        mHapticSwitch.setSwitchPadding(dp(8));
         mHapticSwitch.setOnCheckedChangeListener((v, checked) -> {
             if (mIsProgrammaticChange) return;
             if (mActiveButton != null) {
@@ -650,7 +679,7 @@ public final class HudPropertyInspectorView extends LinearLayout {
                 if (mCallback != null) mCallback.onModelChanged(mActiveButton);
             }
         });
-        content.addView(mHapticSwitch);
+        content.addView(mHapticSwitch, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
         mScrollView.addView(pages);
         addView(mScrollView, new LayoutParams(dp(280), dp(320)));
@@ -775,7 +804,14 @@ public final class HudPropertyInspectorView extends LinearLayout {
         mMainActionRow.setVisibility(HudButton.WIDGET_DPAD.equals(b.widgetType) ? GONE : VISIBLE);
         boolean isStandardBtn = HudButton.WIDGET_STANDARD.equals(b.widgetType);
         mConditionButton.setVisibility(isStandardBtn ? VISIBLE : GONE);
+        boolean canRepeat = isStandardBtn && !b.sendOnRelease && b.action != null
+                && b.action.canRepeatWhileHeld();
+        boolean repeatEnabled = canRepeat && b.action.repeat;
+        if (repeatEnabled && b.longPressAction != null) {
+            b.longPressAction = null;
+        }
         mBtnPickLongPressAction.setText(formatActionBadge(b.longPressAction));
+        mBtnPickLongPressAction.setEnabled(!repeatEnabled);
         mLongPressDelayRow.setVisibility(b.longPressAction != null ? VISIBLE : GONE);
         mLongPressHint.setVisibility(b.longPressAction != null ? VISIBLE : GONE);
         syncSliderAndInput(mLongPressSeekBar, mLongPressInput, b.longPressMs,
@@ -785,10 +821,9 @@ public final class HudPropertyInspectorView extends LinearLayout {
         if (mRepeatSwitch != null) {
             mIsProgrammaticChange = true;
             try {
-                boolean canRepeat = !b.sendOnRelease && b.action != null
-                        && HudAction.TYPE_KEY.equals(b.action.type) && b.action.code > 0;
+                mRepeatSwitch.setVisibility(isStandardBtn && !b.sendOnRelease ? VISIBLE : GONE);
                 mRepeatSwitch.setEnabled(canRepeat);
-                mRepeatSwitch.setChecked(canRepeat && b.action.repeat);
+                mRepeatSwitch.setChecked(repeatEnabled);
                 mSendOnRelease.setChecked(b.sendOnRelease);
                 mSendImmediately.setChecked(!b.sendOnRelease);
             } finally {
@@ -824,12 +859,18 @@ public final class HudPropertyInspectorView extends LinearLayout {
         boolean isScrollBar = HudButton.WIDGET_SCROLLBAR.equals(b.widgetType);
         if (mTrackPointOptions != null) {
             mTrackPointOptions.setVisibility((isTrackpoint || isTouchpad || isScrollBar) ? VISIBLE : GONE);
+            if (mTouchpadSmoothingSwitch != null) {
+                mTouchpadSmoothingSwitch.setVisibility(isTouchpad ? VISIBLE : GONE);
+                mIsProgrammaticChange = true;
+                try { mTouchpadSmoothingSwitch.setChecked(isTouchpad && b.touchpadSmoothing); }
+                finally { mIsProgrammaticChange = false; }
+            }
             if (isTrackpoint || isTouchpad || isScrollBar) {
-                mBtnTrackPointMode.setVisibility(isTouchpad ? GONE : VISIBLE);
+                mTrackPointModeSection.setVisibility(isTouchpad ? GONE : VISIBLE);
                 if (isScrollBar) {
                     boolean isVert = !"horizontal".equalsIgnoreCase(b.trackpointMode);
                     mBtnTrackPointMode.setText(getString(isVert ? R.string.hud_orientation_vertical : R.string.hud_orientation_horizontal));
-                } else {
+                } else if (isTrackpoint) {
                     String mode = b.trackpointMode != null ? b.trackpointMode : HudButton.MODE_MOUSE;
                     mBtnTrackPointMode.setText(trackpointModeLabel(mode));
                 }
@@ -875,6 +916,7 @@ public final class HudPropertyInspectorView extends LinearLayout {
         if (mPopupActionRow != null) mPopupActionRow.setVisibility(GONE);
         mSuperGestureOptions.setVisibility(GONE);
         if (mTrackPointOptions != null) mTrackPointOptions.setVisibility(GONE);
+        if (mTouchpadSmoothingSwitch != null) mTouchpadSmoothingSwitch.setVisibility(GONE);
         if (mSizeSection != null) mSizeSection.setVisibility(GONE);
         if (mColorThemeRow != null) mColorThemeRow.setVisibility(GONE);
         if (mBtnDelete != null) mBtnDelete.setVisibility(GONE);
@@ -1062,6 +1104,28 @@ public final class HudPropertyInspectorView extends LinearLayout {
         lp.setMargins(dp(8), dp(3), 0, dp(3));
         b.setLayoutParams(lp);
         return b;
+    }
+
+    private Button createPageEntryButton(int labelRes, int page) {
+        Button button = createBadgeButton(getString(labelRes));
+        button.setOnClickListener(v -> showPage(page));
+
+        String indicator = ">";
+        Paint textPaint = button.getPaint();
+        Paint.FontMetricsInt metrics = textPaint.getFontMetricsInt();
+        ShapeDrawable indicatorDrawable = new ShapeDrawable(new Shape() {
+            @Override
+            public void draw(Canvas canvas, Paint paint) {
+                canvas.drawText(indicator, 0, -metrics.top, paint);
+            }
+        });
+        indicatorDrawable.getPaint().set(textPaint);
+        indicatorDrawable.getPaint().setColor(button.getCurrentTextColor());
+        indicatorDrawable.setBounds(0, 0,
+                (int) Math.ceil(textPaint.measureText(indicator)), metrics.bottom - metrics.top);
+        button.setCompoundDrawablePadding(dp(8));
+        button.setCompoundDrawables(null, null, indicatorDrawable, null);
+        return button;
     }
 
     private String unassignedLabel() {

@@ -58,6 +58,9 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -98,6 +101,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -165,7 +170,6 @@ private const val KEY_KEYBOARD_FLOATING = "keyboard_floating"
 private const val KEY_NOTIFICATION_ENABLED = "settings_notification"
 private const val KEY_SCREEN_ORIENTATION = "screen_orientation"
 private const val KEY_PIP_MODE = "pip_mode"
-private const val KEY_TOUCHPAD_MODE = "touchpad_mode"
 private const val KEY_MOUSE_ACCEL = "mouse_speed"
 private const val KEY_POINTER_CAPTURE = "pointer_capture"
 private const val KEY_TRANSFORM_CAPTURED_POINTER = "transform_captured_pointer"
@@ -461,13 +465,16 @@ private fun androidx.compose.foundation.lazy.LazyListScope.keyboardPage(
                 hudEnabled.value = it
                 prefs.edit().putBoolean("use_hud_overlay", it).apply()
             }
-            OutlinedButton(onClick = {
-                activity.startActivity(android.content.Intent(activity, MainActivity::class.java)
-                    .setAction(MainActivity.ACTION_EDIT_HUD)
-                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NO_USER_ACTION))
-            }, modifier = Modifier.padding(start = 16.dp, bottom = 8.dp)) {
-                Text(stringResource(R.string.hud_edit_layout))
-            }
+            ListItem(
+                modifier = Modifier.fillMaxWidth().clickable {
+                    activity.startActivity(android.content.Intent(activity, MainActivity::class.java)
+                        .setAction(MainActivity.ACTION_EDIT_HUD)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NO_USER_ACTION))
+                },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                headlineContent = { Text(stringResource(R.string.hud_edit_layout)) },
+                supportingContent = { Text(stringResource(R.string.hud_edit_layout_hint)) }
+            )
         }
     }
     item {
@@ -900,12 +907,48 @@ private fun SettingCard(
 
 private fun androidx.compose.foundation.lazy.LazyListScope.touchpadPage(prefs: SharedPreferences) {
     item {
-        val enabled = rememberBooleanPref(prefs, KEY_TOUCHPAD_MODE, false)
+        var mode by remember(prefs) { mutableStateOf(TouchpadMode.get(prefs)) }
+        var expanded by remember { mutableStateOf(false) }
+        val modeLabel = stringResource(R.string.touchpad_mode_label)
+        val modeTextStyle = MaterialTheme.typography.bodyLarge
         SettingCard(contentPadding = 0.dp) {
-            SwitchSetting(R.string.touchpad_mode_switch, R.string.touchpad_hint, enabled.value) {
-                enabled.value = it; prefs.edit().putBoolean(KEY_TOUCHPAD_MODE, it).apply()
-            }
-            Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
+            ListItem(
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                headlineContent = { Text(modeLabel) },
+                supportingContent = { Text(stringResource(R.string.touchpad_hint)) },
+                trailingContent = {
+                    ExposedDropdownMenuBox(
+                        expanded = expanded,
+                        onExpandedChange = { expanded = it },
+                        modifier = Modifier.width(144.dp),
+                    ) {
+                        OutlinedTextField(
+                            value = stringResource(mode.label),
+                            onValueChange = {},
+                            readOnly = true,
+                            singleLine = true,
+                            textStyle = modeTextStyle,
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
+                            modifier = Modifier.fillMaxWidth()
+                                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                                .semantics { contentDescription = modeLabel },
+                        )
+                        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                            for (option in TouchpadMode.values()) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(option.label), style = modeTextStyle) },
+                                    onClick = {
+                                        mode = option
+                                        option.save(prefs)
+                                        expanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                },
+            )
+            Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
                 FloatSliderSetting(prefs, KEY_MOUSE_ACCEL, R.string.mouse_sensitivity_label,
                     R.string.mouse_accel_value, 0.5f, 10f, 0.05f, 1f)
             }

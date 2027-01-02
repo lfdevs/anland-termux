@@ -11,10 +11,6 @@ final class HudButtonPress {
         if (!releaseMode) tap.run();
     }
 
-    void repeat(Runnable tap) {
-        if (active && !sendOnRelease) tap.run();
-    }
-
     void cancel() {
         active = false;
     }
