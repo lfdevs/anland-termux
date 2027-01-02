@@ -71,8 +71,11 @@
     <string name="layout_status_invalid">✗ %1$s</string>
 
     <!-- Touchpad -->
-    <string name="touchpad_mode_switch">Touchpad Mode (relative movement)</string>
-    <string name="touchpad_hint">ON: finger slides move mouse cursor (relative). OFF: touch maps directly to screen (absolute).</string>
+    <string name="touchpad_mode_label">Touchpad Mode</string>
+    <string name="touchpad_mode_absolute">Absolute</string>
+    <string name="touchpad_mode_relative">Relative</string>
+    <string name="touchpad_mode_disabled">Disabled</string>
+    <string name="touchpad_hint">Disabled ignores finger input on the desktop.</string>
     <string name="mouse_sensitivity_label">Mouse Sensitivity (Acceleration)</string>
     <string name="mouse_accel_value">%1$.1fx</string>
     <string name="pointer_capture_switch">Capture external pointer devices when possible</string>
@@ -169,8 +172,7 @@
     <string name="toast_hud_layout">Floating HUD: layout %1$d</string>
     <string name="toast_no_picker">No file picker available</string>
     <string name="toast_read_failed">Could not read file</string>
-    <string name="toast_touchpad_mode_relative">Touchpad mode switched to relative</string>
-    <string name="toast_touchpad_mode_absolute">Touchpad mode switched to absolute</string>
+    <string name="toast_touchpad_mode">Touchpad mode switched to %1$s</string>
     <string name="toast_screen_orientation">Screen orientation switched to %1$s</string>
 
     <!-- Hardware key names -->

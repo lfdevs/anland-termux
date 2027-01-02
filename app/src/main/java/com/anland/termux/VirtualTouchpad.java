@@ -10,7 +10,7 @@ import android.view.ViewConfiguration;
  * forwarding them to the remote through {@link Native}.
  *
  * Self-contained state machine — the host routes non-mouse touches here (see
- * MainActivity.onTouchEvent) when touchpad mode is on, pushes the acceleration
+ * MainActivity.onTouchEvent) in relative mode, pushes the acceleration
  * preference via {@link #setAccelStrength}, and passes the output dimensions to
  * {@link #onSurfaceChanged} when the surface or resolution changes.
  */

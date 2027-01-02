@@ -71,8 +71,11 @@
     <string name="layout_status_invalid">✗ %1$s</string>
 
     <!-- Touchpad -->
-    <string name="touchpad_mode_switch">触摸板模式（相对移动）</string>
-    <string name="touchpad_hint">开启：手指滑动移动鼠标光标（相对）。关闭：触摸直接映射到屏幕（绝对）。</string>
+    <string name="touchpad_mode_label">触摸板模式</string>
+    <string name="touchpad_mode_absolute">绝对</string>
+    <string name="touchpad_mode_relative">相对</string>
+    <string name="touchpad_mode_disabled">禁用</string>
+    <string name="touchpad_hint">禁用时，桌面不会响应手指触控。</string>
     <string name="mouse_sensitivity_label">鼠标灵敏度（加速度）</string>
     <string name="mouse_accel_value">%1$.1f 倍</string>
     <string name="pointer_capture_switch">尽可能捕获外部指针设备</string>
@@ -169,8 +172,7 @@
     <string name="toast_hud_layout">浮动 HUD：布局 %1$d</string>
     <string name="toast_no_picker">没有可用的文件选择器</string>
     <string name="toast_read_failed">无法读取文件</string>
-    <string name="toast_touchpad_mode_relative">触摸板模式已切换为相对模式</string>
-    <string name="toast_touchpad_mode_absolute">触摸板模式已切换为绝对模式</string>
+    <string name="toast_touchpad_mode">触摸板模式已切换为%1$s</string>
     <string name="toast_screen_orientation">屏幕方向已切换为%1$s</string>
 
     <!-- Hardware key names -->
