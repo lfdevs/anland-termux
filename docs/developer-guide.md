@@ -63,7 +63,7 @@ Script: `scripts/startplasma-anland.sh`
 
 - `ANLAND_PLASMA_DEBUG=1`: stops redirecting standard output and standard error from `startplasma-wayland`, KWin, and the Plasma session, so startup logs are displayed directly in the current terminal. The default is `0`. This variable does not change Qt logging categories; for more detailed KWin logs, also set `QT_LOGGING_RULES`.
 - `ANLAND_AUDIO_DEBUG=1`: enables verbose logging for PipeWire, `pipewire-pulse`, and WirePlumber by setting the script’s `PIPEWIRE_DEBUG` and `WIREPLUMBER_DEBUG` variables. Logs are saved in the directory containing the Anland socket, usually `$TMPDIR/anland/` in Termux or `/tmp/anland/` in containers.
-- `ANLAND_SKIP_IMPLICIT_SYNC_WAIT`: defaults to `1` only when unset, allowing patched KWin to skip its extra implicit dma-buf synchronization wait. Existing values are preserved and exported; set `ANLAND_SKIP_IMPLICIT_SYNC_WAIT=0` before starting the script to retain that wait.
+- `ANLAND_SKIP_IMPLICIT_SYNC_WAIT=1` allows patched KWin to skip its extra implicit dma-buf synchronization wait. The startup script preserves an explicit value. It defaults to `0` for Mali kbase sessions and `1` elsewhere.
 
 For example, to display debug output from Plasma, KWin, and audio services at the same time:
 
@@ -200,7 +200,11 @@ scripts/startplasma-anland.sh
 When troubleshooting Qualcomm GPU hangs or rendering errors, you can also try options such as `TU_DEBUG=flushall`, `TU_DEBUG=syncdraw`, or `FD_MESA_DEBUG=flush` individually, according to the symptom. These options force synchronization, flush caches, or alter rendering paths; they can significantly reduce performance and mask timing issues. Do not use them in normal startup configurations or enable many of them at once.
 
 > [!NOTE]
-> Both startup scripts select a graphics path automatically based on `/dev/kgsl-3d0` and `/dev/dri/renderD128`, and clear inherited driver-selection variables such as `MESA_LOADER_DRIVER_OVERRIDE`, `TURNIP_KMD`, and `GALLIUM_DRIVER`. Do not use these variables to bypass the scripts’ device detection when collecting logs. If you need to force a graphics path, first confirm the device nodes and driver capabilities in both the Termux native environment and containers.
+> The startup scripts select a graphics path automatically based on `/dev/kgsl-3d0` and `/dev/dri/renderD128`, and clear inherited driver-selection variables such as `MESA_LOADER_DRIVER_OVERRIDE`, `TURNIP_KMD`, and `GALLIUM_DRIVER`. If you need to force a graphics path while debugging, first confirm the device nodes and driver capabilities in the runtime environment.
+
+In a container with writable `/dev/mali0` and without a KGSL or DRM render device, the Plasma helper enables Zink and selects the PanVK ICD. Use a Mesa build with automatic Wayland Kopper fallback and support for non-DRM DRI3 devices. Wayland EGL tries Kopper when it cannot open the compositor's DRM device. XWayland opens `/dev/mali0` for DRI3, so X11 EGL with Kopper lets Vulkan choose the GPU. KWin and XWayland use surfaceless EGL, and KWin waits for GPU completion before handing a frame to Android when it cannot export a native fence.
+
+Use `qdbus6 org.kde.KWin /KWin supportInformation` to check the compositor's OpenGL renderer. To check Plasma Shell's Qt Quick renderer, set `QSG_INFO=1` when launching the session and look for `Mali-G78` in the renderer log.
 
 ## Build
 

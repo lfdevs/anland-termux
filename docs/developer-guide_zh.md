@@ -62,7 +62,7 @@ APK 内保留 `CompatibleBridge.main()` 和对应的 R8 keep 规则，供旧版 
 
 - `ANLAND_PLASMA_DEBUG=1`：取消 `startplasma-wayland`、KWin 和 Plasma 会话的标准输出及标准错误重定向，使启动日志直接显示在当前终端。默认值为 `0`。该变量本身不会修改 Qt 日志分类；需要更详细的 KWin 日志时，应同时设置 `QT_LOGGING_RULES`。
 - `ANLAND_AUDIO_DEBUG=1`：为 PipeWire、`pipewire-pulse` 和 WirePlumber 启用详细日志，分别设置脚本内使用的 `PIPEWIRE_DEBUG` 和 `WIREPLUMBER_DEBUG`。日志保存在 Anland Socket 所在目录；默认通常为 Termux 中的 `$TMPDIR/anland/` 或容器中的 `/tmp/anland/`。
-- `ANLAND_SKIP_IMPLICIT_SYNC_WAIT`：仅在未设置时默认赋值为 `1`，允许带补丁的 KWin 跳过额外的 dma-buf 隐式同步等待。已有值会保留并导出；在启动脚本前设置 `ANLAND_SKIP_IMPLICIT_SYNC_WAIT=0` 可保留该等待。
+- `ANLAND_SKIP_IMPLICIT_SYNC_WAIT=1` 允许带补丁的 KWin 跳过额外的 dma-buf 隐式同步等待。启动脚本会保留显式设置的值，Mali kbase 会话默认使用 `0`，其他会话默认使用 `1`。
 
 例如，同时显示 Plasma、KWin 和音频服务的调试输出：
 
@@ -199,7 +199,11 @@ scripts/startplasma-anland.sh
 排查高通 GPU 卡死或渲染错误时，还可按现象单独尝试 `TU_DEBUG=flushall`、`TU_DEBUG=syncdraw`、`FD_MESA_DEBUG=flush` 等选项。这些选项会强制同步、刷新缓存或改变渲染路径，可能显著降低性能并掩盖时序问题，因此不应作为正常启动配置，也不应一次启用大量选项。
 
 > [!NOTE]
-> 两个启动脚本会根据 `/dev/kgsl-3d0` 和 `/dev/dri/renderD128` 自动选择图形路径，并会清除继承的 `MESA_LOADER_DRIVER_OVERRIDE`、`TURNIP_KMD`、`GALLIUM_DRIVER` 等驱动选择变量。不要用这些变量绕过脚本的设备检测来收集日志；如需强制图形路径，应先确认 Termux 原生环境和容器环境的设备节点及驱动能力。
+> 启动脚本会根据 `/dev/kgsl-3d0` 和 `/dev/dri/renderD128` 自动选择图形路径，并会清除继承的 `MESA_LOADER_DRIVER_OVERRIDE`、`TURNIP_KMD`、`GALLIUM_DRIVER` 等驱动选择变量。调试时如果需要强制选择图形路径，请先确认实际运行环境中的设备节点和驱动能力。
+
+容器中有可写的 `/dev/mali0` 且没有 KGSL 或 DRM 渲染设备时，Plasma 启动脚本启用 Zink 并选择 PanVK ICD。请使用支持 Wayland Kopper 自动回退和 DRI3 非 DRM 设备的 Mesa 构建。Wayland EGL 无法打开合成器的 DRM 设备时会尝试 Kopper。XWayland 为 DRI3 打开 `/dev/mali0`，使用 Kopper 的 X11 EGL 会交由 Vulkan 选择 GPU。KWin 和 XWayland 使用无窗口 EGL，KWin 无法导出原生栅栏时会等待 GPU 完成，再把帧交给 Android。
+
+运行 `qdbus6 org.kde.KWin /KWin supportInformation` 可检查合成器的 OpenGL 渲染器。检查 Plasma Shell 的 Qt Quick 渲染器时，启动会话前设置 `QSG_INFO=1`，并在渲染器日志中查找 `Mali-G78`。
 
 ## 构建
 

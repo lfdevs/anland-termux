@@ -5,16 +5,16 @@ GREEN='\033[32m'
 NC='\033[0m'
 
 ANLAND_HAVE_KGSL=0
+ANLAND_HAVE_KBASE=0
 ANLAND_HAVE_DRM=0
 ANLAND_PLASMA_DEBUG=${ANLAND_PLASMA_DEBUG:-1}
 
-if [[ ! -v ANLAND_SKIP_IMPLICIT_SYNC_WAIT ]]; then
-    ANLAND_SKIP_IMPLICIT_SYNC_WAIT=1
-fi
-export ANLAND_SKIP_IMPLICIT_SYNC_WAIT
-
 if [[ -r /dev/kgsl-3d0 ]]; then
     ANLAND_HAVE_KGSL=1
+fi
+
+if [[ -c /dev/mali0 && -r /dev/mali0 && -w /dev/mali0 ]]; then
+    ANLAND_HAVE_KBASE=1
 fi
 
 if [[ -r /dev/dri/renderD128 ]]; then
@@ -39,6 +39,7 @@ set_common_environment() {
     unset ANLAND_PIPEWIRE_UNRESTRICTED ANLAND_SOFTWARE_SESSION
     unset MESA_LOADER_DRIVER_OVERRIDE TURNIP_KMD GALLIUM_DRIVER
     unset FD_FORCE_KGSL XWAYLAND_FORCE_KGSL_SURFACELESS
+    unset XWAYLAND_FORCE_SURFACELESS XWAYLAND_SURFACELESS_DEVICE
 }
 
 enable_kgsl() {
@@ -49,11 +50,33 @@ enable_kgsl() {
     export XWAYLAND_FORCE_KGSL_SURFACELESS=1
 }
 
+enable_kbase() {
+    export MESA_LOADER_DRIVER_OVERRIDE=zink
+    export GALLIUM_DRIVER=zink
+    export XWAYLAND_FORCE_SURFACELESS=1
+    export XWAYLAND_SURFACELESS_DEVICE=/dev/mali0
+    export ANLAND_SKIP_IMPLICIT_SYNC_WAIT=${ANLAND_SKIP_IMPLICIT_SYNC_WAIT-0}
+
+    if [[ -z ${VK_DRIVER_FILES:-} ]]; then
+        local icd_path
+        for icd_path in \
+            /usr/share/vulkan/icd.d/panfrost_icd.armv8-a.json \
+            /usr/share/vulkan/icd.d/panfrost_icd.aarch64.json \
+            /usr/share/vulkan/icd.d/panfrost_icd.json; do
+            if [[ -f $icd_path ]]; then
+                export VK_DRIVER_FILES=$icd_path
+                break
+            fi
+        done
+    fi
+}
+
 show_starting_message() {
     printf '%b\n' "${GREEN}Starting KDE Plasma. Please switch to the \"Anland Termux\" app.${NC}"
 }
 
 run_plasma_command() {
+    export ANLAND_SKIP_IMPLICIT_SYNC_WAIT=${ANLAND_SKIP_IMPLICIT_SYNC_WAIT-1}
     if [[ $ANLAND_PLASMA_DEBUG -eq 1 ]]; then
         "$@"
     else
@@ -374,14 +397,19 @@ start_container() {
         export ANLAND_DRM_DEVICE=/dev/dri/renderD128
     else
         export ANLAND_NO_DRM_DEVICE=1
-        export EGL_PLATFORM=surfaceless
+        if [[ $ANLAND_HAVE_KGSL -eq 0 && $ANLAND_HAVE_KBASE -eq 1 ]]; then
+            enable_kbase
+        else
+            export EGL_PLATFORM=surfaceless
+        fi
     fi
 
     if [[ $ANLAND_HAVE_KGSL -eq 1 ]]; then
         enable_kgsl
     fi
 
-    export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+    XDG_RUNTIME_DIR="/run/user/$(id -u)"
+    export XDG_RUNTIME_DIR
     sudo mkdir -p "$XDG_RUNTIME_DIR"
     sudo chown "$(id -un):$(id -gn)" "$XDG_RUNTIME_DIR"
     chmod 700 "$XDG_RUNTIME_DIR"
@@ -391,7 +419,7 @@ start_container() {
     sudo chmod 1777 /tmp/.X11-unix
 
     show_starting_message
-    if [[ $ANLAND_HAVE_DRM -eq 0 && $ANLAND_HAVE_KGSL -eq 0 ]]; then
+    if [[ $ANLAND_HAVE_DRM -eq 0 && $ANLAND_HAVE_KGSL -eq 0 && $ANLAND_HAVE_KBASE -eq 0 ]]; then
         export ANLAND_SOFTWARE_SESSION=1
     else
         unset ANLAND_SOFTWARE_SESSION
